@@ -138,3 +138,18 @@ def test_bad_altitude(at, ccd_contour_data):
     with pytest.raises(ValueError) as e_info:
         at.ccd_contour.geo(skymap_data, altitude_km, constant_lat=55)
     assert "Altitude" in str(e_info) and "outside valid range of" in str(e_info)
+
+
+@pytest.mark.tools
+def test_custom_outside_fov(at, ccd_contour_data):
+    # a point in the corner of the skymap's lat/lon range, which is outside of the FOV
+    skymap_data = ccd_contour_data["trex_rgb_skymap"]
+    lons = skymap_data.full_map_longitude[1]
+    latitudes = [np.nanmin(skymap_data.full_map_latitude[1]) + 0.5]
+    longitudes = [np.nanmin(np.where(lons > 180, lons - 360.0, lons)) + 0.5]
+    x_pix, y_pix = at.ccd_contour.geo(skymap_data, 110, contour_lats=latitudes, contour_lons=longitudes)
+    assert len(x_pix) == 0
+    assert len(y_pix) == 0
+    x_pix, y_pix = at.ccd_contour.geo(skymap_data, 110, contour_lats=latitudes, contour_lons=longitudes, remove_edge_cases=False)
+    assert len(x_pix) == 1
+    assert len(y_pix) == 1

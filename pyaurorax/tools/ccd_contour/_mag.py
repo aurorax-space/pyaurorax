@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import numpy as np
+from scipy.ndimage import binary_erosion
 import aacgmv2
 
 
@@ -35,6 +36,14 @@ def __haversine_distances(target_lat, target_lon, lat_array, lon_array):
     c = 2 * np.arctan2(np.sqrt(a), np.sqrt(1 - a))
 
     return r * c
+
+
+def __get_edge_mask(lats, lons):
+    """
+    Gets the pixels that are on the edge of the skymap. The nearest
+    pixel to any point outside of the FOV will be one of these.
+    """
+    return np.logical_not(binary_erosion(np.isfinite(lats) & np.isfinite(lons), structure=np.ones((3, 3))))
 
 
 def mag(skymap, timestamp, altitude_km, contour_lats, contour_lons, constant_lat, constant_lon, n_points, remove_edge_cases):
@@ -87,6 +96,9 @@ def mag(skymap, timestamp, altitude_km, contour_lats, contour_lons, constant_lat
     if (len(lats.shape) < 2) or (len(lons.shape) < 2):
         raise ValueError("Latitude/Longitude arrays within skymap must be multi-dimensional for ASI data.")
 
+    # Get the pixels on the edge of the skymap
+    edge_mask = __get_edge_mask(lats, lons)
+
     # First handle case of a contour of constant latitude:
     if (constant_lat is not None):
         # First check that the supplied latitude is valid for this skymap
@@ -126,10 +138,10 @@ def mag(skymap, timestamp, altitude_km, contour_lats, contour_lons, constant_lat
             y_list.append(y[0])
 
         if (remove_edge_cases is True):
-            # Remove any points lying on the edge of CCD bounds and return
-            x_list = np.array(x_list)
-            y_list = np.array(y_list)
-            edge_case_idx = np.where(np.logical_and.reduce([x_list > 0, x_list < lats.shape[1] - 1, y_list > 0, y_list < lats.shape[0] - 1]))
+            # Remove any points lying on the edge of the skymap and return
+            x_list = np.array(x_list, dtype=int)
+            y_list = np.array(y_list, dtype=int)
+            edge_case_idx = np.where(~edge_mask[y_list, x_list])
             x_list = x_list[edge_case_idx]
             y_list = y_list[edge_case_idx]
             return (x_list, y_list)
@@ -176,10 +188,10 @@ def mag(skymap, timestamp, altitude_km, contour_lats, contour_lons, constant_lat
             y_list.append(y[0])
 
         if (remove_edge_cases is True):
-            # Remove any points lying on the edge of CCD bounds and return
-            x_list = np.array(x_list)
-            y_list = np.array(y_list)
-            edge_case_idx = np.where(np.logical_and.reduce([x_list > 0, x_list < lats.shape[1] - 1, y_list > 0, y_list < lats.shape[0] - 1]))
+            # Remove any points lying on the edge of the skymap and return
+            x_list = np.array(x_list, dtype=int)
+            y_list = np.array(y_list, dtype=int)
+            edge_case_idx = np.where(~edge_mask[y_list, x_list])
             x_list = x_list[edge_case_idx]
             y_list = y_list[edge_case_idx]
             return (x_list, y_list)
@@ -229,6 +241,10 @@ def mag(skymap, timestamp, altitude_km, contour_lats, contour_lons, constant_lat
             masked_data = np.ma.masked_array(haversine_diff, mask=nan_mask)
             nearest_indices = np.unravel_index(np.ma.argmin(masked_data), haversine_diff.shape)
 
+            # Skip any points lying on the edge of the skymap, these are outside of the FOV
+            if (remove_edge_cases is True) and edge_mask[nearest_indices]:
+                continue
+
             # Convert indices to CCD Coordinates
             y_loc = nearest_indices[0] - 1
             if y_loc < 0:  # pragma: nocover
@@ -240,17 +256,8 @@ def mag(skymap, timestamp, altitude_km, contour_lats, contour_lons, constant_lat
             x_list.append(x_loc)
             y_list.append(y_loc)
 
-        if (remove_edge_cases is True):
-            # Remove any points lying on the edge of CCD bounds and return
-            x_list = np.array(x_list)
-            y_list = np.array(y_list)
-            edge_case_idx = np.where(np.logical_and.reduce([x_list > 0, x_list < lats.shape[1] - 1, y_list > 0, y_list < lats.shape[0] - 1]))
-            x_list = x_list[edge_case_idx]
-            y_list = y_list[edge_case_idx]
-            return (x_list, y_list)
-        else:
-            # Convert to arrays, return
-            return (np.array(x_list), np.array(y_list))
+        # Convert to arrays, return
+        return (np.array(x_list), np.array(y_list))
 
     else:  # pragma: nocover
         # This shouldn't occur, but typing claims there is a missed case somewhere that could not be identified...
