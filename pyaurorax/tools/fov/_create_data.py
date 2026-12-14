@@ -108,15 +108,15 @@ def __compute_fov_contour(lat, lon, height_km, min_elevation, spectrograph=False
         # with magnetic North
         mag_lat, _, _ = aacgmv2.convert_latlon_arr(fov_latlon[0, :],
                                                    fov_latlon[1, :],
-                                                   fov_latlon[1, :] * 0.0,
+                                                   fov_latlon[1, :] * 0.0 + height_km,
                                                    datetime.datetime.today(),
-                                                   method_code="A2G")
+                                                   method_code="G2A")
 
         # Point of FoV contour aligned with magnetic North
-        mag_north_bin = np.argmax(np.flip(mag_lat))
+        mag_north_bin = np.argmax(mag_lat)
 
         # Point opposite to magnetic North point on FoV contour
-        mag_south_bin = np.argmin(np.flip(mag_lat))
+        mag_south_bin = np.argmin(mag_lat)
 
         # Number of points in spect FOV determined dynamically based on elevation threshold
         n_points = 180 - 2 * (int(min_elevation) - 1)

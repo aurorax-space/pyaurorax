@@ -659,7 +659,8 @@ class FOV:
                          linewidth: Union[float, int] = 1,
                          linestyle: str = "solid",
                          marker: str = "",
-                         bring_to_front: bool = False):
+                         bring_to_front: bool = False,
+                         altitude_km: Union[float, int] = 110):
         """
         Add geomagnetic contours to a FoV map.
 
@@ -694,6 +695,10 @@ class FOV:
 
             bring_to_front (bool): 
                 Plots the contour on top of all other currently plotted objects.
+
+            altitude_km (float or int): 
+                The altitude, in kilometers, used in computing AACGM coordinates. This should be
+                the altitude that the data is mapped at. Defaults to 110.
 
         Returns:
             The object's contour_data parameter is populated appropriately.
@@ -754,7 +759,7 @@ class FOV:
                 raise ValueError("Lat/Lon data must be of the same size.")
 
             # Create specified contour from magnetic coords
-            y, x, _ = aacgmv2.convert_latlon_arr(lats, lons, lats * 0.0, timestamp, method_code="A2G")
+            y, x, _ = aacgmv2.convert_latlon_arr(lats, lons, lats * 0.0 + altitude_km, timestamp, method_code="A2G")
             x, y = transformer.transform(x, y)
 
             # Add contour to dict, along with color and linewidth
@@ -775,7 +780,11 @@ class FOV:
             for lat in constant_lats:
                 # Create line of constant lat from magnetic coords
                 const_lat_x, const_lat_y = (lon_domain, lon_domain * 0 + lat)
-                const_lat_y, const_lat_x, _ = aacgmv2.convert_latlon_arr(const_lat_y, const_lat_x, const_lat_x * 0.0, timestamp, method_code="A2G")
+                const_lat_y, const_lat_x, _ = aacgmv2.convert_latlon_arr(const_lat_y,
+                                                                         const_lat_x,
+                                                                         const_lat_x * 0.0 + altitude_km,
+                                                                         timestamp,
+                                                                         method_code="A2G")
                 sort_idx = np.argsort(const_lat_x)
                 const_lat_y = const_lat_y[sort_idx]
                 const_lat_x = const_lat_x[sort_idx]
@@ -799,7 +808,11 @@ class FOV:
             for lon in constant_lons:
                 # Create line of constant lon from magnetic coords
                 const_lon_x, const_lon_y = (lat_domain * 0 + lon, lat_domain)
-                const_lon_y, const_lon_x, _ = aacgmv2.convert_latlon_arr(const_lon_y, const_lon_x, const_lon_x * 0.0, timestamp, method_code="A2G")
+                const_lon_y, const_lon_x, _ = aacgmv2.convert_latlon_arr(const_lon_y,
+                                                                         const_lon_x,
+                                                                         const_lon_x * 0.0 + altitude_km,
+                                                                         timestamp,
+                                                                         method_code="A2G")
                 sort_idx = np.argsort(const_lon_y)
                 const_lon_x = const_lon_x[sort_idx]
                 const_lon_y = const_lon_y[sort_idx]

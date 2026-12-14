@@ -94,7 +94,11 @@ def mag(aurorax_obj, images, timestamp, skymap, altitude_km, lonlat_bounds, metr
         lons[np.where(lons > 180)] -= 360.0  # Fix skymap to be in (-180,180) format
 
     # Convert skymap to magnetic coords
-    mag_lats, mag_lons, _ = aacgmv2.convert_latlon_arr(lats.flatten(), lons.flatten(), (lons * 0.0).flatten(), timestamp, method_code="G2A")
+    mag_lats, mag_lons, _ = aacgmv2.convert_latlon_arr(lats.flatten(),
+                                                       lons.flatten(),
+                                                       (lons * 0.0 + altitude_km).flatten(),
+                                                       timestamp,
+                                                       method_code="G2A")
     mag_lats = np.reshape(mag_lats, lats.shape)
     mag_lons = np.reshape(mag_lons, lons.shape)
 

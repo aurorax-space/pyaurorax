@@ -245,7 +245,11 @@ class Keogram:
                 lons[np.where(lons > 180)] -= 360.0
 
             # Convert lats and lons to geomagnetic coordinates
-            mag_lats, mag_lons, _ = aacgmv2.convert_latlon_arr(lats.flatten(), lons.flatten(), (lons * 0.0).flatten(), timestamp, method_code='G2A')
+            mag_lats, mag_lons, _ = aacgmv2.convert_latlon_arr(lats.flatten(),
+                                                               lons.flatten(),
+                                                               (lons * 0.0 + altitude_km).flatten(),
+                                                               timestamp,
+                                                               method_code='G2A')
             mag_lats = np.reshape(mag_lats, lats.shape)
             mag_lons = np.reshape(mag_lons, lons.shape)
 
@@ -260,9 +264,10 @@ class Keogram:
             self.mag_y = mag_lats[:, self.__slice_idx].copy()
         else:
             # Convert middle altitude lats and lons to geomagnetic coordinates
+            middle_altitude_km = skymap.full_map_altitude[1] / 1000.0
             mag_lats, mag_lons, _ = aacgmv2.convert_latlon_arr(np.squeeze(skymap.full_map_latitude[1, :, :]).flatten(),
                                                                np.squeeze(skymap.full_map_longitude[1, :, :]).flatten(),
-                                                               (skymap.full_map_longitude[1, :, :] * 0.0).flatten(),
+                                                               (skymap.full_map_longitude[1, :, :] * 0.0 + middle_altitude_km).flatten(),
                                                                timestamp,
                                                                method_code='G2A')
             mag_lats = np.reshape(mag_lats, np.squeeze(skymap.full_map_latitude[1, :, :]).shape)

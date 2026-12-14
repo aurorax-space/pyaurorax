@@ -74,8 +74,8 @@ def test_mag_rgb(mock_show, plot_cleanup, at, trex_rgb_keogram_data):
     data = trex_rgb_keogram_data["raw_data"].data
     timestamp = trex_rgb_keogram_data["raw_data"].timestamp
     skymap_data = trex_rgb_keogram_data["skymap"]
-    latitudes = np.linspace(51.0, 62.0, 50)
-    longitudes = -102.0 + 5 * np.sin(np.pi * (latitudes - 51.0) / (62.0 - 51.0))
+    latitudes = np.linspace(62.0, 69.0, 50)
+    longitudes = np.full(50, -25.0)
     keogram = at.keogram.create_custom(data,
                                        timestamp,
                                        coordinate_system="mag",

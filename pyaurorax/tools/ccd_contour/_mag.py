@@ -82,16 +82,16 @@ def mag(skymap, timestamp, altitude_km, contour_lats, contour_lons, constant_lat
 
         lons[np.where(lons > 180)] -= 360.0  # Fix skymap to be in (-180,180) format
 
-        # Convert to magnetic coords
-        mag_lats, mag_lons, _ = aacgmv2.convert_latlon_arr(
-            lats.flatten(),
-            lons.flatten(),
-            (lons * 0.0).flatten(),
-            timestamp,
-            method_code='G2A',
-        )
-        lats = np.reshape(mag_lats, lats.shape)
-        lons = np.reshape(mag_lons, lons.shape)
+    # Convert to magnetic coords
+    mag_lats, mag_lons, _ = aacgmv2.convert_latlon_arr(
+        lats.flatten(),
+        lons.flatten(),
+        (lons * 0.0 + altitude_km).flatten(),
+        timestamp,
+        method_code='G2A',
+    )
+    lats = np.reshape(mag_lats, lats.shape)
+    lons = np.reshape(mag_lons, lons.shape)
 
     if (len(lats.shape) < 2) or (len(lons.shape) < 2):
         raise ValueError("Latitude/Longitude arrays within skymap must be multi-dimensional for ASI data.")
@@ -153,7 +153,7 @@ def mag(skymap, timestamp, altitude_km, contour_lats, contour_lons, constant_lat
     elif (constant_lon is not None):
         # First check that the supplied longitude is valid for this skymap
         if (constant_lon < np.nanmin(lons)) or (constant_lon > np.nanmax(lons)):  # pragma: nocover
-            raise ValueError(f"Longitude {constant_lat} does not coincide with input skymap: magnetic longitude " +
+            raise ValueError(f"Longitude {constant_lon} does not coincide with input skymap: magnetic longitude " +
                              f"range at {altitude_km} km is {np.nanmin(lons), np.nanmax(lons)}.")
 
         # Get the latitude bounds of the skymap

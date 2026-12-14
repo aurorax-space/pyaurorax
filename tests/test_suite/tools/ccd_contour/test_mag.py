@@ -27,13 +27,23 @@ def test_simple_constant_lat(at, ccd_contour_data, altitude, constant_lat):
 
 
 @pytest.mark.tools
-@pytest.mark.parametrize("altitude,constant_lon", [(110, -90), (115, -30)])
+@pytest.mark.parametrize("altitude,constant_lon", [(110, -30), (115, -30)])
 def test_simple_constant_lon(at, ccd_contour_data, altitude, constant_lon):
     skymap_data = ccd_contour_data["trex_rgb_skymap"]
     ts = ccd_contour_data["trex_rgb_data"].timestamp[0]
     x_pix, y_pix = at.ccd_contour.mag(skymap_data, ts, altitude_km=altitude, constant_lon=constant_lon)
     assert len(x_pix) > 0
     assert len(y_pix) > 0
+
+
+@pytest.mark.tools
+@pytest.mark.parametrize("altitude", [110, 115])
+def test_constant_lat_not_geographic(at, ccd_contour_data, altitude):
+    skymap_data = ccd_contour_data["trex_rgb_skymap"]
+    ts = ccd_contour_data["trex_rgb_data"].timestamp[0]
+    x_pix, y_pix = at.ccd_contour.mag(skymap_data, ts, altitude_km=altitude, constant_lat=60)
+    x_pix_geo, y_pix_geo = at.ccd_contour.geo(skymap_data, altitude_km=altitude, constant_lat=60)
+    assert not (np.array_equal(x_pix, x_pix_geo) and np.array_equal(y_pix, y_pix_geo))
 
 
 @pytest.mark.tools
@@ -77,7 +87,7 @@ def test_no_remove_edge_cases_constant_lat(at, ccd_contour_data):
 def test_no_remove_edge_cases_constant_lon(at, ccd_contour_data):
     skymap_data = ccd_contour_data["trex_rgb_skymap"]
     ts = ccd_contour_data["trex_rgb_data"].timestamp[0]
-    x_pix, y_pix = at.ccd_contour.mag(skymap_data, ts, altitude_km=110, constant_lon=-100, remove_edge_cases=False)
+    x_pix, y_pix = at.ccd_contour.mag(skymap_data, ts, altitude_km=110, constant_lon=-30, remove_edge_cases=False)
     assert len(x_pix) > 0
     assert len(y_pix) > 0
 

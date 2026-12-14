@@ -141,7 +141,7 @@ def geo(skymap, altitude_km, contour_lats, contour_lons, constant_lat, constant_
     elif (constant_lon is not None):
         # First check that the supplied longitude is valid for this skymap
         if (constant_lon < np.nanmin(lons)) or (constant_lon > np.nanmax(lons)):  # pragma: nocover
-            raise ValueError(f"Longitude {constant_lat} does not coincide with input skymap: longitude range " +
+            raise ValueError(f"Longitude {constant_lon} does not coincide with input skymap: longitude range " +
                              f"at {altitude_km} km is {np.nanmin(lons), np.nanmax(lons)}.")
 
         # Get the latitude bounds of the skymap

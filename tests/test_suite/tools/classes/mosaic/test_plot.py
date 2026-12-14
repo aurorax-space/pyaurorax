@@ -120,7 +120,7 @@ def test_add_contours(mock_show, plot_cleanup, at, themis_mosaic_data):
     mosaic.add_geo_contours(constant_lats=lat_locs, constant_lons=lon_locs, linestyle="--", color="black")
     mosaic.add_mag_contours(mosaic_dt, constant_lats=lat_locs, constant_lons=lon_locs, linestyle="--", color="black")
     mosaic.add_geo_contours(constant_lats=80, constant_lons=-130.3, linestyle="--", color="black")
-    mosaic.add_mag_contours(mosaic_dt, constant_lats=80, constant_lons=-130.3, linestyle="--", color="black")
+    mosaic.add_mag_contours(mosaic_dt, constant_lats=80, constant_lons=-130.3, linestyle="--", color="black", altitude_km=230)
     custom_lats = [40, 43, 47, 47, 45, 40]
     custom_lons = [-145, -125, -125, -135, -140, -145]
     mosaic.add_geo_contours(lats=custom_lats, lons=custom_lons, linestyle="dashdot", linewidth=3, color="blue", bring_to_front=True)

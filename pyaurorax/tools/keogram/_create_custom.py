@@ -16,6 +16,7 @@ import aacgmv2
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.path import Path
+from scipy.ndimage import binary_erosion
 from ..classes.keogram import Keogram
 from ...data.ucalgary import Skymap
 
@@ -64,6 +65,14 @@ def __haversine_distances(target_lat, target_lon, lat_array, lon_array):
     return r * c
 
 
+def __get_edge_mask(lats, lons):
+    """
+    Gets the pixels that are on the edge of the skymap. The nearest
+    pixel to any point outside of the FOV will be one of these.
+    """
+    return np.logical_not(binary_erosion(np.isfinite(lats) & np.isfinite(lons), structure=np.ones((3, 3))))
+
+
 # Helper function for handling magnetic lat/lon inputs
 def __convert_latlon_to_ccd(lon_locs, lat_locs, timestamp, skymap: Skymap, altitude_km, magnetic):
     """
@@ -102,12 +111,15 @@ def __convert_latlon_to_ccd(lon_locs, lat_locs, timestamp, skymap: Skymap, altit
         mag_lats, mag_lons, _ = aacgmv2.convert_latlon_arr(
             lats.flatten(),
             lons.flatten(),
-            (lons * 0.0).flatten(),
+            (lons * 0.0 + altitude_km).flatten(),
             timestamp[0],
             method_code="G2A",
         )
         lats = np.reshape(mag_lats, lats.shape)
         lons = np.reshape(mag_lons, lons.shape)
+
+    # Get the pixels on the edge of the skymap
+    edge_mask = __get_edge_mask(lats, lons)
 
     # Iterate through each target point
     x_locs = []
@@ -127,6 +139,10 @@ def __convert_latlon_to_ccd(lon_locs, lat_locs, timestamp, skymap: Skymap, altit
         nan_mask = np.isnan(haversine_diff)
         masked_data = np.ma.masked_array(haversine_diff, mask=nan_mask)
         nearest_indices = np.unravel_index(np.ma.argmin(masked_data), haversine_diff.shape)
+
+        # Skip any points lying on the edge of the skymap, these are outside of the FOV
+        if edge_mask[nearest_indices]:
+            continue
 
         # Convert indices to CCD Coordinates
         y_loc = nearest_indices[0] - 1
@@ -188,9 +204,6 @@ def create_custom(images, timestamp, coordinate_system, width, x_locs, y_locs, p
         ValueError("Unable to determine number of channels based on the supplied images. Make sure you are supplying a " +
                    "[rows,cols,images] or [rows,cols,channels,images] sized array.")
 
-    # Initialize empty keogram array
-    keo_arr = np.squeeze(np.full((x_locs.shape[0] - 1, len(timestamp), n_channels), 0))
-
     if len(x_locs.shape) != 1:
         raise ValueError(f"X coordinates may not be multidimensional. Sequence passed with shape {x_locs.shape}")
     if len(y_locs.shape) != 1:
@@ -242,6 +255,9 @@ def create_custom(images, timestamp, coordinate_system, width, x_locs, y_locs, p
     if len(np.where(np.logical_or(y_locs < 0, y_locs > y_max))[0]) != 0:
         raise ValueError("The following CCD coordinates passed in through y_locs are outside of the CCD image range: " +
                          str(y_locs[np.where(np.logical_or(y_locs < 0, y_locs > y_max))]))
+
+    # Initialize empty keogram array
+    keo_arr = np.squeeze(np.full((max(x_locs.shape[0] - 1, 0), len(timestamp), n_channels), 0))
 
     # Iterate points in pairs of two
     path_counter = 0

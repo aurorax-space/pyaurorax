@@ -52,7 +52,8 @@ def test_add_contours(mock_show, plot_cleanup, at):
                              linewidth=2,
                              linestyle="--",
                              marker="o",
-                             bring_to_front=True)
+                             bring_to_front=True,
+                             altitude_km=230)
 
     # Add another FOV directly to the map
     fov_data_2 = at.fov.create_data(sites=[("custom1", 60.0, -120.0), ("custom2", 65.0, -130.0)], height_km=110.0)

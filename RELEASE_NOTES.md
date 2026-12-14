@@ -2,6 +2,10 @@ Version 1.28.0 (2026-12-13)
 -------------------
 - added `aurorax.tools.map_footprint_to_altitude()` to support mapping satellite footprints to the altitude of ASI data, updated footprint crib sheets
 - `aurorax.tools.ccd_contour.geo()` and `mag()` now remove points that are outside of the field of view instead of placing them on its edge
+- magnetic (AACGM) coordinates in `aurorax.tools` are now computed at the altitude of the data instead of at zero altitude, added `altitude_km` parameter to `add_mag_contours()` for mosaics and FoV maps
+- bugfix for `aurorax.tools.ccd_contour.mag()` returning geographic contours when the altitude matched one of the skymap altitudes
+- bugfix for the orientation of spectrograph FoVs
+- `aurorax.tools.keogram.create_custom()` now removes points that are outside of the field of view instead of placing them on its edge
 
 
 Version 1.27.1 (2026-11-19)

@@ -104,7 +104,8 @@ class KeogramManager:
         """
         Create a keogram, from a custom slice of a set of images. The slice used is defined by a set of points, 
         in CCD, geographic, or geomagnetic coordinates, within the bounds of the image data. Keogram is created
-        from the bottom up, meaning the first point will correspond to the bottom of the keogram data.
+        from the bottom up, meaning the first point will correspond to the bottom of the keogram data. Points
+        that are outside of the field of view are not used.
 
         Args:
             images (numpy.ndarray): 
