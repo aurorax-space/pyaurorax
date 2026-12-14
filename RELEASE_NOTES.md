@@ -1,3 +1,8 @@
+Version 1.28.0 (2026-12-13)
+-------------------
+- added `aurorax.tools.map_footprint_to_altitude()` to support mapping satellite footprints to the altitude of ASI data, updated footprint crib sheets
+
+
 Version 1.27.1 (2026-11-19)
 -------------------
 - ATM documentation update

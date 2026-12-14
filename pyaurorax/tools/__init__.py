@@ -51,8 +51,10 @@ from ._movie import movie as func_movie
 from ._scale_intensity import scale_intensity as func_scale_intensity
 from ._util import set_theme as func_set_theme
 from ._geocentric_to_geodetic import geocentric_to_geodetic as func_geocentric_to_geodetic
+from ._map_footprint_to_altitude import map_footprint_to_altitude as func_map_footprint_to_altitude
 
 # typing imports
+import datetime
 import numpy as np
 from typing import Literal, Optional, Tuple, Union, Any, List
 
@@ -330,6 +332,10 @@ class ToolsManager:
         are geocentric; the footprints are traced to 100 km altitude. Skymaps, observatory
         coordinates and map projections are geodetic, so convert before overlaying.
 
+        Note that this is only a coordinate conversion, it does not map points along the
+        magnetic field line to a different altitude. To do that, pass the output of this
+        function to `map_footprint_to_altitude()`.
+
         Args:
             lats (ndarray, list, or float): 
                 Geocentric latitude(s), for example the `nbtrace.lat` values of ephemeris records
@@ -338,8 +344,9 @@ class ToolsManager:
                 Geocentric longitude(s), same shape as lats
 
             altitude_km (float): 
-                Altitude of the points above the 6371.2 km sphere, in kilometers. Defaults
-                to 100.0, the SSCWeb footprint altitude.
+                Altitude of the input points above the 6371.2 km sphere, in kilometers. This is
+                the altitude the footprints were traced to, not an altitude to map them to.
+                Defaults to 100.0, the SSCWeb footprint altitude.
 
         Returns:
             A tuple (lats, lons) of numpy arrays with the geodetic latitudes and longitudes
@@ -348,3 +355,50 @@ class ToolsManager:
             ValueError: lats and lons have different shapes
         """
         return func_geocentric_to_geodetic(lats, lons, altitude_km)
+
+    def map_footprint_to_altitude(
+        self,
+        lats: Union[np.ndarray, list, float],
+        lons: Union[np.ndarray, list, float],
+        timestamp: datetime.datetime,
+        from_altitude_km: float,
+        to_altitude_km: float,
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """
+        Map magnetic field-line footprints from one altitude to another, along the field line.
+
+        The B-trace footprints from the AuroraX search engine are at 100 km, while ASI data is
+        mapped at an assumed emission altitude. Field lines are not vertical, so a footprint at
+        100 km will be offset from the same field line at the altitude of the image data. This
+        is a few km for data mapped at 110 km, and tens of km for redline data mapped at 230 km.
+        AACGMv2 will be utilized to perform the calculations.
+
+        Note that the input and output coordinates are geodetic. Footprints from the AuroraX
+        search engine are geocentric, so use `geocentric_to_geodetic()` on them first.
+
+        Args:
+            lats (ndarray, list, or float): 
+                Geodetic latitude(s) of the footprints
+
+            lons (ndarray, list, or float): 
+                Geodetic longitude(s) of the footprints, same shape as lats
+
+            timestamp (datetime.datetime): 
+                The timestamp used for AACGM Conversions.
+
+            from_altitude_km (float): 
+                Altitude of the input footprints, in kilometers. Use 100.0 for footprints from
+                the AuroraX search engine.
+
+            to_altitude_km (float): 
+                Altitude to map the footprints to, in kilometers. This is normally the altitude
+                that the image data is mapped at.
+
+        Returns:
+            A tuple (lats, lons) of numpy arrays with the geodetic latitudes and longitudes of
+            the footprints at the new altitude
+
+        Raises:
+            ValueError: lats and lons have different shapes, or an altitude is outside of 0 to 2000 km
+        """
+        return func_map_footprint_to_altitude(lats, lons, timestamp, from_altitude_km, to_altitude_km)
