@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import aacgmv2
+import scipy
 import numpy as np
 import matplotlib.pyplot as plt
 
@@ -73,23 +74,11 @@ def mag(aurorax_obj, images, timestamp, skymap, altitude_km, lonlat_bounds, metr
         lons[np.where(lons > 180)] -= 360.0  # Fix skymap to be in (-180,180) format
 
     else:
-        # Make sure altitude is in range that can be interpolated
-        if (altitude_km < interp_alts[0]) or (altitude_km > interp_alts[2]):
-            raise ValueError("Altitude " + str(altitude_km) + " outside valid range of " + str((interp_alts[0], interp_alts[2])))
-
-        # Initialze empty lat/lon arrays
-        lats = np.full(np.squeeze(skymap.full_map_latitude[0, :, :]).shape, np.nan, dtype=skymap.full_map_latitude[0, :, :].dtype)
-        lons = np.full(np.squeeze(skymap.full_map_latitude[0, :, :]).shape, np.nan, dtype=skymap.full_map_latitude[0, :, :].dtype)
-
-        # Interpolate lats and lons at desired altitude
-        for i in range(skymap.full_map_latitude.shape[1]):
-            for j in range(skymap.full_map_latitude.shape[2]):
-                pixel_lats = skymap.full_map_latitude[:, i, j]
-                pixel_lons = skymap.full_map_longitude[:, i, j]
-                if np.isnan(pixel_lats).any() or np.isnan(pixel_lons).any():
-                    continue
-                lats[i, j] = np.interp(altitude_km, interp_alts, pixel_lats)
-                lons[i, j] = np.interp(altitude_km, interp_alts, pixel_lons)
+        # Interpolate lats and lons at desired altitude, extrapolating if it is outside of the skymap altitudes
+        lats = scipy.interpolate.interp1d(interp_alts, skymap.full_map_latitude, axis=0, kind='linear', bounds_error=False,
+                                          fill_value='extrapolate')(altitude_km)
+        lons = scipy.interpolate.interp1d(interp_alts, skymap.full_map_longitude, axis=0, kind='linear', bounds_error=False,
+                                          fill_value='extrapolate')(altitude_km)
 
         lons[np.where(lons > 180)] -= 360.0  # Fix skymap to be in (-180,180) format
 

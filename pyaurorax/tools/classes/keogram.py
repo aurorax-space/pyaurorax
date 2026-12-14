@@ -19,6 +19,7 @@ import os
 import datetime
 import aacgmv2
 import matplotlib.pyplot as plt
+import scipy
 import numpy as np
 from dataclasses import dataclass
 from typing import List, Optional, Tuple, Literal, Union, Any
@@ -115,13 +116,14 @@ class Keogram:
 
             altitude_km (int): 
                 The altitude to use, in kilometers. If not specified, it will use the default in the 
-                skymap object. If the specified altitude is not valid, a ValueError will be raised.
+                skymap object. If the specified altitude is not one of the skymap altitudes, the
+                latitudes will be interpolated or extrapolated.
         
         Returns:
             None. The Keogram object's `geo_y` attribute will be updated.
 
         Raises:
-            ValueError: Issues with specified altitude.
+            ValueError: issues encountered with supplied parameters
         """
         # check for slice idx
         if (self.__slice_idx is None):
@@ -152,20 +154,18 @@ class Keogram:
                 else:
                     self.geo_y = np.squeeze(skymap.full_map_latitude[altitude_idx, :, self.__slice_idx]).copy()
             else:
-                # Make sure altitude is in range that can be interpolated
-                if (altitude_km * 1000.0 < skymap.full_map_altitude[0]) or (altitude_km * 1000.0 > skymap.full_map_altitude[2]):
-                    raise ValueError("Altitude " + str(altitude_km) + " outside valid range of " +
-                                     str((skymap.full_map_altitude[0] / 1000.0, skymap.full_map_altitude[2] / 1000.0)))
+                # Interpolate lats at desired altitude, extrapolating if it is outside of the skymap altitudes
+                lats = scipy.interpolate.interp1d(skymap.full_map_altitude,
+                                                  skymap.full_map_latitude,
+                                                  axis=0,
+                                                  kind='linear',
+                                                  bounds_error=False,
+                                                  fill_value='extrapolate')(altitude_km * 1000.0)
 
-                # Initialze empty lat/lon arrays
-                lats = np.full(np.squeeze(skymap.full_map_latitude[0, :, :]).shape, np.nan, dtype=skymap.full_map_latitude[0, :, :].dtype)
-
-                # Interpolate lats and lons at desired altitude
-                for i in range(skymap.full_map_latitude.shape[1]):
-                    for j in range(skymap.full_map_latitude.shape[2]):
-                        lats[i, j] = np.interp(altitude_km * 1000.0, skymap.full_map_altitude, skymap.full_map_latitude[:, i, j])
-
-                self.geo_y = lats[:, self.__slice_idx].copy()
+                if skymap.full_map_latitude.shape[-1] == 1:
+                    self.geo_y = lats[:, 0].copy()
+                else:
+                    self.geo_y = lats[:, self.__slice_idx].copy()
         else:
             # use default middle altitude
             if skymap.full_map_latitude.shape[-1] == 1:
@@ -190,13 +190,14 @@ class Keogram:
 
             altitude_km (int): 
                 The altitude to use. If not specified, it will use the default in the skymap
-                object. If the specified altitude is not valid, a ValueError will be raised.
+                object. If the specified altitude is not one of the skymap altitudes, the
+                latitudes will be interpolated or extrapolated.
         
         Returns:
             None. The Keogram object's `mag_y` attribute will be updated.
 
         Raises:
-            ValueError: Issues with specified altitude.
+            ValueError: issues encountered with supplied parameters
         """
 
         # check for slice idx
@@ -227,20 +228,19 @@ class Keogram:
                 lons[np.where(lons > 180)] -= 360.0
 
             else:
-                # Make sure altitude is in range that can be interpolated
-                if (altitude_km * 1000.0 < skymap.full_map_altitude[0]) or (altitude_km * 1000.0 > skymap.full_map_altitude[2]):
-                    raise ValueError("Altitude " + str(altitude_km) + " outside valid range of " +
-                                     str((skymap.full_map_altitude[0] / 1000.0, skymap.full_map_altitude[2] / 1000.0)))
-
-                # Initialze empty lat/lon arrays
-                lats = np.full(np.squeeze(skymap.full_map_latitude[0, :, :]).shape, np.nan, dtype=skymap.full_map_latitude[0, :, :].dtype)
-                lons = lats.copy()
-
-                # Interpolate lats and lons at desired altitude
-                for i in range(skymap.full_map_latitude.shape[1]):
-                    for j in range(skymap.full_map_latitude.shape[2]):
-                        lats[i, j] = np.interp(altitude_km * 1000.0, skymap.full_map_altitude, skymap.full_map_latitude[:, i, j])
-                        lons[i, j] = np.interp(altitude_km * 1000.0, skymap.full_map_altitude, skymap.full_map_longitude[:, i, j])
+                # Interpolate lats and lons at desired altitude, extrapolating if it is outside of the skymap altitudes
+                lats = scipy.interpolate.interp1d(skymap.full_map_altitude,
+                                                  skymap.full_map_latitude,
+                                                  axis=0,
+                                                  kind='linear',
+                                                  bounds_error=False,
+                                                  fill_value='extrapolate')(altitude_km * 1000.0)
+                lons = scipy.interpolate.interp1d(skymap.full_map_altitude,
+                                                  skymap.full_map_longitude,
+                                                  axis=0,
+                                                  kind='linear',
+                                                  bounds_error=False,
+                                                  fill_value='extrapolate')(altitude_km * 1000.0)
 
                 lons[np.where(lons > 180)] -= 360.0
 

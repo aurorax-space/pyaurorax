@@ -109,19 +109,18 @@ def test_unexpected_altitude(at, themis_keogram_data):
 
 
 @pytest.mark.tools
-def test_bad_altitude(at, themis_keogram_data):
+def test_extrapolated_altitude(at, themis_keogram_data):
     data = themis_keogram_data["raw_data"].data
     timestamp = themis_keogram_data["raw_data"].timestamp
     skymap_data = themis_keogram_data["skymap"]
     latitudes = np.linspace(51.0, 62.0, 50)
     longitudes = -102.0 + 5 * np.sin(np.pi * (latitudes - 51.0) / (62.0 - 51.0))
-    with pytest.raises(ValueError) as e_info:
-        at.keogram.create_custom(data,
-                                 timestamp,
-                                 coordinate_system="geo",
-                                 width=2,
-                                 x_locs=longitudes,
-                                 y_locs=latitudes,
-                                 altitude_km=1000,
-                                 skymap=skymap_data)
-    assert "Altitude" in str(e_info) and "outside valid range" in str(e_info)
+    keogram = at.keogram.create_custom(data,
+                                       timestamp,
+                                       coordinate_system="geo",
+                                       width=2,
+                                       x_locs=longitudes,
+                                       y_locs=latitudes,
+                                       altitude_km=200,
+                                       skymap=skymap_data)
+    assert keogram.data.shape[-1] == data.shape[-1]

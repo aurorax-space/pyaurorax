@@ -211,14 +211,14 @@ def test_same_coords(at, bounding_box_data):
 
 
 @pytest.mark.tools
-def test_bad_altitude(at, bounding_box_data):
+def test_extrapolated_altitude(at, bounding_box_data):
     imgs = bounding_box_data["themis_data"].data
     skymap = bounding_box_data["themis_skymap"]
     ts = bounding_box_data["themis_data"].timestamp[0]
-    altitude_km = 1000
-    with pytest.raises(ValueError) as e_info:
-        _ = at.bounding_box.extract_metric.mag(imgs, ts, skymap, altitude_km, [-52, -50, 62, 61.1])
-    assert "Altitude" in str(e_info) and "outside valid range of" in str(e_info)
+    lon_lat = [-52, -50, 62, 61.1]
+    altitude_km = 200
+    bb_data = at.bounding_box.extract_metric.mag(imgs, ts, skymap, altitude_km, lon_lat)
+    assert bb_data.shape == (imgs.shape[-1], )
 
 
 @pytest.mark.tools

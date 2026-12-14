@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import aacgmv2
+import scipy
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.path import Path
@@ -89,20 +90,19 @@ def __convert_latlon_to_ccd(lon_locs, lat_locs, timestamp, skymap: Skymap, altit
         lons[np.where(lons > 180)] -= 360.0
 
     else:
-        # Make sure altitude is in range that can be interpolated
-        if (altitude_km * 1000.0 < skymap.full_map_altitude[0]) or (altitude_km * 1000.0 > skymap.full_map_altitude[2]):
-            raise ValueError("Altitude " + str(altitude_km) + " outside valid range of " +
-                             str((skymap.full_map_altitude[0] / 1000.0, skymap.full_map_altitude[2] / 1000.0)))
-
-        # Initialize empty lat/lon arrays
-        lats = np.full(np.squeeze(skymap.full_map_latitude[0, :, :]).shape, np.nan, dtype=skymap.full_map_latitude[0, :, :].dtype)
-        lons = lats.copy()
-
-        # Interpolate lats and lons at desired altitude
-        for i in range(skymap.full_map_latitude.shape[1]):
-            for j in range(skymap.full_map_latitude.shape[2]):
-                lats[i, j] = np.interp(altitude_km * 1000.0, skymap.full_map_altitude, skymap.full_map_latitude[:, i, j])
-                lons[i, j] = np.interp(altitude_km * 1000.0, skymap.full_map_altitude, skymap.full_map_longitude[:, i, j])
+        # Interpolate lats and lons at desired altitude, extrapolating if it is outside of the skymap altitudes
+        lats = scipy.interpolate.interp1d(skymap.full_map_altitude,
+                                          skymap.full_map_latitude,
+                                          axis=0,
+                                          kind='linear',
+                                          bounds_error=False,
+                                          fill_value='extrapolate')(altitude_km * 1000.0)
+        lons = scipy.interpolate.interp1d(skymap.full_map_altitude,
+                                          skymap.full_map_longitude,
+                                          axis=0,
+                                          kind='linear',
+                                          bounds_error=False,
+                                          fill_value='extrapolate')(altitude_km * 1000.0)
 
         lons[np.where(lons > 180)] -= 360.0  # Fix skymap to be in (-180,180) format
 

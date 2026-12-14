@@ -10,6 +10,8 @@ Version 1.28.0 (2026-12-13)
 - added `aurorax.data.ucalgary.download_best_dark_template_calibration()`
 - `aurorax.tools.calibration.rego()` and `trex_nir()` no longer clip negative values to zero in the dark frame correction
 - bugfix for `aurorax.tools.calibration.rego()` and `trex_nir()` modifying the supplied images when the dark frame correction was skipped
+- removed the altitude range limits in `aurorax.tools.keogram`, `ccd_contour`, and `bounding_box`, altitudes outside of the skymap altitudes are now extrapolated
+- bugfix for `set_geographic_latitudes()` and `set_magnetic_latitudes()` failing for spectrograph keograms when the altitude was not one of the skymap altitudes
 
 
 Version 1.27.1 (2026-11-19)

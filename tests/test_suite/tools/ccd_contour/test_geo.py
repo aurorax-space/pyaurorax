@@ -17,7 +17,7 @@ import numpy as np
 
 
 @pytest.mark.tools
-@pytest.mark.parametrize("altitude,constant_lat", [(110, 55), (115, 55)])
+@pytest.mark.parametrize("altitude,constant_lat", [(110, 55), (115, 55), (200, 55)])
 def test_simple_constant_lat(at, ccd_contour_data, altitude, constant_lat):
     skymap_data = ccd_contour_data["trex_rgb_skymap"]
     x_pix, y_pix = at.ccd_contour.geo(skymap_data, altitude_km=altitude, constant_lat=constant_lat)
@@ -129,15 +129,6 @@ def test_not_enough_args(at, ccd_contour_data):
     with pytest.raises(ValueError) as e_info:
         at.ccd_contour.geo(skymap_data, altitude_km)
     assert "No contour defined in input" in str(e_info)
-
-
-@pytest.mark.tools
-def test_bad_altitude(at, ccd_contour_data):
-    altitude_km = 1000
-    skymap_data = ccd_contour_data["trex_rgb_skymap"]
-    with pytest.raises(ValueError) as e_info:
-        at.ccd_contour.geo(skymap_data, altitude_km, constant_lat=55)
-    assert "Altitude" in str(e_info) and "outside valid range of" in str(e_info)
 
 
 @pytest.mark.tools

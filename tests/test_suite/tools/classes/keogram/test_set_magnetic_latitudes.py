@@ -42,7 +42,7 @@ def test_simple(at, themis_keogram_data, capsys):
 
 
 @pytest.mark.tools
-@pytest.mark.parametrize("altitude", [110, 115])
+@pytest.mark.parametrize("altitude", [110, 115, 200])
 def test_altitude(at, themis_keogram_data, altitude):
     # create the keogram object
     data = themis_keogram_data["raw_data"].data
@@ -54,23 +54,6 @@ def test_altitude(at, themis_keogram_data, altitude):
     # add lats
     skymap_data = themis_keogram_data["skymap"]
     keogram.set_magnetic_latitudes(skymap_data, timestamp[0], altitude_km=altitude)
-
-
-@pytest.mark.tools
-def test_bad_altitude(at, themis_keogram_data):
-    # create the keogram object
-    data = themis_keogram_data["raw_data"].data
-    timestamp = themis_keogram_data["raw_data"].timestamp
-    keogram = at.keogram.create(data, timestamp)
-    assert isinstance(keogram, Keogram) is True
-    assert keogram.data.shape[-1] == data.shape[-1]
-
-    # add lats
-    skymap_data = themis_keogram_data["skymap"]
-    altitude = 1000
-    with pytest.raises(ValueError) as e_info:
-        keogram.set_magnetic_latitudes(skymap_data, timestamp[0], altitude_km=altitude)
-    assert "Altitude" in str(e_info) and "outside valid range" in str(e_info)
 
 
 @pytest.mark.tools
@@ -103,6 +86,22 @@ def test_set_mag_on_custom_keo(at, themis_keogram_data):
 
     assert ("Unable to set the magnetic latitudes since the slice_idx is None. If this keogram" in str(e_info)
             and ("this is expected and performing this action is not supported at this time.") in str(e_info))
+
+
+@pytest.mark.tools
+@pytest.mark.parametrize("altitude", [130, 200])
+def test_set_mag_on_spect_altitude(at, trex_spect_keogram_data, altitude):
+    # create the keogram object
+    data = trex_spect_keogram_data["raw_data"].data
+    meta = trex_spect_keogram_data["raw_data"].metadata
+    timestamp = trex_spect_keogram_data["raw_data"].timestamp
+    keogram = at.keogram.create(data, timestamp, spectra=True, wavelength=meta[0]["wavelength"])
+    assert isinstance(keogram, Keogram) is True
+
+    # add lats
+    skymap_data = trex_spect_keogram_data["skymap"]
+    keogram.set_magnetic_latitudes(skymap_data, timestamp[0], altitude_km=altitude)
+    assert keogram.mag_y.shape == (keogram.data.shape[0], )
 
 
 @pytest.mark.tools
