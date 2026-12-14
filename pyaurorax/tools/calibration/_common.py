@@ -24,7 +24,6 @@ def perform_dark_frame_correction(images: np.ndarray, size: int) -> np.ndarray:
     NOTE: This is an internal-only used function. It is not publicly exposed.
     """
     # init
-    original_dtype = images.dtype
     if (len(images.shape) == 2):
         # only a single image, add an axis
         images = images[:, :, np.newaxis]
@@ -37,15 +36,56 @@ def perform_dark_frame_correction(images: np.ndarray, size: int) -> np.ndarray:
     # apply
     #
     # NOTE: we convert to int32 to avoid lower-bound rollover and allow
-    # for negative numbers, which we then cast to 0 and convert back to
-    # the native dtype.
+    # for negative numbers.
     #
     # TODO: there's definitely some optimization possible here
     images = images.astype(np.int32)
     for i in range(0, images.shape[2]):
         images[:, :, i] = images[:, :, i] - dark_means[i]
-    images[np.where(images < 0)] = 0
-    images = images.astype(original_dtype)
+
+    # remove last axis if there's only one image
+    if (images.shape[2] == 1):
+        images = np.squeeze(images, axis=2)
+
+    # return
+    return images
+
+
+def perform_dark_template_correction(images: np.ndarray, cal_dark_template: Calibration, size: int) -> np.ndarray:
+    """
+    This method will perform a dark frame correction by subtracting a dark
+    template from each image, along with the offset between the image and the
+    template. The offset is the mean of the medians of the four corner boxes
+    of the image (ie. 16x16) minus the same of the template.
+
+    NOTE: This is an internal-only used function. It is not publicly exposed.
+    """
+    # add axis if it's a single image
+    if (len(images.shape) == 2):
+        # only a single image, add an axis
+        images = images[:, :, np.newaxis]
+
+    # convert image array to a float array
+    images = images.astype(np.float32)
+    dark_template = cal_dark_template.dark_template.astype(np.float32)  # type: ignore
+
+    # compute the corner level of the template
+    template_level = np.mean([
+        np.median(dark_template[0:size, 0:size]),
+        np.median(dark_template[0:size, -size:]),
+        np.median(dark_template[-size:, 0:size]),
+        np.median(dark_template[-size:, -size:]),
+    ])
+
+    # for each image, subtract the template and the offset
+    for i in range(0, images.shape[-1]):
+        image_level = np.mean([
+            np.median(images[0:size, 0:size, i]),
+            np.median(images[0:size, -size:, i]),
+            np.median(images[-size:, 0:size, i]),
+            np.median(images[-size:, -size:, i]),
+        ])
+        images[:, :, i] = images[:, :, i] - dark_template - (image_level - template_level)
 
     # remove last axis if there's only one image
     if (images.shape[2] == 1):
@@ -60,6 +100,9 @@ def perform_flatfield_calibration(images: np.ndarray, cal_flatfield: Calibration
     if (len(images.shape) == 2):
         # only a single image, add an axis
         images = images[:, :, np.newaxis]
+
+    # copy the images so that the supplied array is not modified
+    images = images.copy()
 
     # for each image, apply multiplier
     for i in range(0, images.shape[-1]):

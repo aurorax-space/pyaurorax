@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import pytest
+import numpy as np
 
 
 @pytest.mark.tools
@@ -57,3 +58,30 @@ def test_bad_rayleighs_arg(at, rego_calibration_data):
             step_rayleighs_calibration=True,
         )
     assert "The cal_rayleighs parameter must be supplied to perform the rayleighs conversion step" in str(e_info)
+
+
+@pytest.mark.tools
+def test_dark_frame_correction_negatives(at):
+    # pixels darker than the corner box are kept as negative values
+    images = np.full((10, 10, 2), 100, dtype=np.uint16)
+    images[0:5, 0:5, :] = 150
+    calibrated_data = at.calibration.rego(
+        images,
+        step_flatfield_calibration=False,
+        step_rayleighs_calibration=False,
+    )
+    assert calibrated_data.dtype == np.int32
+    assert calibrated_data[8, 8, 0] == -50
+    assert calibrated_data[2, 2, 1] == 0
+
+
+@pytest.mark.tools
+def test_input_unchanged(at, rego_calibration_data):
+    raw_data = rego_calibration_data["raw_data"].data.copy()
+    _ = at.calibration.rego(
+        rego_calibration_data["raw_data"].data,
+        cal_flatfield=rego_calibration_data["flatfield_data"].data[0],
+        step_dark_frame_correction=False,
+        step_rayleighs_calibration=False,
+    )
+    assert np.array_equal(raw_data, rego_calibration_data["raw_data"].data)

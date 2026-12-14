@@ -833,3 +833,83 @@ class UCalgaryManager:
 
         # return
         return download_obj
+
+    def download_best_dark_template_calibration(
+        self,
+        dataset_name: str,
+        device_uid: str,
+        timestamp: datetime.datetime,
+        overwrite: bool = False,
+        timeout: Optional[int] = None,
+    ) -> FileDownloadResult:
+        """
+        Download the dark template calibration file that best matches the parameters supplied.
+
+        Args:
+            dataset_name (str): 
+                Name of the dataset to download data for. Use the `list_datasets()` function
+                to get the possible values for this parameter. One example is "TREX_BLUE_CALIBRATION_DARKTEMPLATE_IDLSAV". 
+                Note that dataset names are case sensitive. This parameter is required.
+
+            device_uid (str): 
+                The device UID to evaluate.
+
+            timestamp (datetime.datetime): 
+                The timestamp to use for deciding the best calibration file, expected to be in 
+                UTC. Any timezone data will be ignored. This parameter is required.
+
+            overwrite (bool): 
+                If the calibration file exists locally, download the file and overwrite it. Default is False. This
+                parameter is optional.
+
+            timeout (int): 
+                Represents how many seconds to wait for the API to send data before giving up. The 
+                default is 10 seconds, or the `api_timeout` value in the super class' `pyaurorax.PyAuroraX`
+                object. This parameter is optional.
+
+        Returns:
+            A [`FileDownloadResult`](https://docs-pyucalgarysrs.phys.ucalgary.ca/data/classes.html#pyucalgarysrs.data.classes.FileDownloadResult) 
+            object containing details about what data files were downloaded.
+
+        Raises:
+            ValueError: issue with supplied timestamp
+            pyaurorax.exceptions.AuroraXAPIError: an API error was encountered        
+        """
+        # get list of all dark template urls for the dataset and device
+        start_dt = datetime.datetime(2000, 1, 1)
+        end_dt = datetime.datetime.now() + datetime.timedelta(days=5)
+        file_listing_obj = self.get_urls(dataset_name, start_dt, end_dt, device_uid=device_uid, timeout=timeout)
+
+        # filter down and find the best skymap for the timestamp supplied
+        best_cal_filename = None
+        for url in file_listing_obj.urls:
+            # extract start date for this skymap
+            url_short = url.replace(file_listing_obj.path_prefix + "/", "")
+
+            # parse filename into several values
+            filename_split = os.path.basename(url_short).split('_')
+            filename_times_split = filename_split[3].split('-')
+            valid_interval_start_dt = datetime.datetime.strptime(filename_times_split[0], "%Y%m%d")
+
+            # check start time
+            if (timestamp >= valid_interval_start_dt):
+                # valid
+                #
+                # NOTE: this works because of the order that the list is in already
+                best_cal_filename = url
+
+        # check if we found a skymap
+        if (best_cal_filename is None):
+            raise ValueError("Unable to determine a dark template calibration recommendation")
+
+        # set the filename
+        file_listing_obj.urls = [best_cal_filename]
+        download_obj = self.download_using_urls(
+            file_listing_obj,
+            progress_bar_disable=True,
+            overwrite=overwrite,
+            timeout=timeout,
+        )
+
+        # return
+        return download_obj

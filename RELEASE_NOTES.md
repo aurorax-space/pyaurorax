@@ -6,6 +6,10 @@ Version 1.28.0 (2026-12-13)
 - bugfix for `aurorax.tools.ccd_contour.mag()` returning geographic contours when the altitude matched one of the skymap altitudes
 - bugfix for the orientation of spectrograph FoVs
 - `aurorax.tools.keogram.create_custom()` now removes points that are outside of the field of view instead of placing them on its edge
+- added `aurorax.tools.calibration.trex_blue()` to support calibrating TREx Blueline data, using flatfield, Rayleighs, and dark template calibration files, added crib sheet
+- added `aurorax.data.ucalgary.download_best_dark_template_calibration()`
+- `aurorax.tools.calibration.rego()` and `trex_nir()` no longer clip negative values to zero in the dark frame correction
+- bugfix for `aurorax.tools.calibration.rego()` and `trex_nir()` modifying the supplied images when the dark frame correction was skipped
 
 
 Version 1.27.1 (2026-11-19)
