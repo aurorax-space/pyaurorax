@@ -47,18 +47,31 @@ def __flatten_skymap(processing_dict):
         # Convert altitudes to km for interpolation
         interpol_alts = altitudes / 1000
 
-        for ii in range(0, height - 1):
+        # Interpolate lats / lons
+        bin_lons = scipy.interpolate.interp1d(interpol_alts, lons, axis=0, kind='linear', bounds_error=False, fill_value='extrapolate')(height_km)
+        bin_lats = scipy.interpolate.interp1d(interpol_alts, lats, axis=0, kind='linear', bounds_error=False, fill_value='extrapolate')(height_km)
 
-            # Interpolate lats / lons
-            # lon1 = np.interp(height_km, interpol_alts, lons[:, ii])
-            # lon2 = np.interp(height_km, interpol_alts, lons[:, ii + 1])
+        # Skymap lats / lons are the centers of the spatial bins, so the edges
+        # of each bin are taken as halfway to the neighbouring bins
+        edge_lons = np.full(height + 1, np.nan)
+        edge_lats = np.full(height + 1, np.nan)
+        edge_lons[1:-1] = (bin_lons[:-1] + bin_lons[1:]) / 2.0
+        edge_lats[1:-1] = (bin_lats[:-1] + bin_lats[1:]) / 2.0
 
-            # lat1 = np.interp(height_km, interpol_alts, lats[:, ii])
-            # lat2 = np.interp(height_km, interpol_alts, lats[:, ii + 1])
-            lon1 = scipy.interpolate.interp1d(interpol_alts, lons[:, ii], kind='linear', bounds_error=False, fill_value='extrapolate')(height_km)
-            lon2 = scipy.interpolate.interp1d(interpol_alts, lons[:, ii + 1], kind='linear', bounds_error=False, fill_value='extrapolate')(height_km)
-            lat1 = scipy.interpolate.interp1d(interpol_alts, lats[:, ii], kind='linear', bounds_error=False, fill_value='extrapolate')(height_km)
-            lat2 = scipy.interpolate.interp1d(interpol_alts, lats[:, ii + 1], kind='linear', bounds_error=False, fill_value='extrapolate')(height_km)
+        for ii in range(0, height):
+            lon1 = edge_lons[ii]
+            lon2 = edge_lons[ii + 1]
+            lat1 = edge_lats[ii]
+            lat2 = edge_lats[ii + 1]
+
+            # Bins at the ends of the field of view only have one neighbour, so
+            # the other edge is taken as the same distance from the bin center
+            if np.isnan(lat1):
+                lon1 = 2.0 * bin_lons[ii] - lon2
+                lat1 = 2.0 * bin_lats[ii] - lat2
+            elif np.isnan(lat2):
+                lon2 = 2.0 * bin_lons[ii] - lon1
+                lat2 = 2.0 * bin_lats[ii] - lat1
 
             # Get estimates of pixel corners based on spectrograph width in degrees
             pix_lons = np.array([

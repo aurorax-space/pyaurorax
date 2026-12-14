@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import pytest
+import numpy as np
 from pyaurorax.tools import MosaicSkymap
 
 
@@ -54,6 +55,25 @@ def test_other_args(at, themis_mosaic_data, capsys):
     prepped_skymaps.pretty_print()
     captured_stdout = capsys.readouterr().out
     assert captured_stdout != ""
+
+
+@pytest.mark.tools
+def test_spect(at, trex_spect_mosaic_data):
+
+    # init
+    skymap = trex_spect_mosaic_data["skymaps"][-1]
+    assert skymap.project_uid == "spect"
+
+    prepped_skymaps = at.mosaic.prep_skymaps([skymap], height_km=110)
+
+    assert isinstance(prepped_skymaps, MosaicSkymap)
+
+    # skymap latitudes are the bin centers, each bin should be filled around its latitude
+    polyfill_lat = prepped_skymaps.polyfill_lat[0]
+    lats = skymap.full_map_latitude[1]
+    idxs = np.where(skymap.full_elevation > 10)[0]
+    assert np.all(polyfill_lat[:, idxs].min(axis=0) < lats[idxs])
+    assert np.all(polyfill_lat[:, idxs].max(axis=0) > lats[idxs])
 
 
 @pytest.mark.tools
