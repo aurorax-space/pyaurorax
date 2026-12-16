@@ -364,9 +364,11 @@ class Mosaic:
                          "savefig option parameters will be ignored.",
                          stacklevel=1)
 
-        # get colormap if there is spectrograph data
+        # get colormap if there is spectrograph data, otherwise default to gray
         if self.spect_cmap is not None:
             cbar_colormap = self.spect_cmap
+        elif (cbar_colormap == ""):
+            cbar_colormap = "gray"
 
         # initialize figure
         fig = plt.figure(figsize=figsize)
@@ -409,6 +411,7 @@ class Mosaic:
                         linewidth=self.contour_data["linewidth"][i],
                         linestyle=self.contour_data["linestyle"][i],
                         marker=self.contour_data["marker"][i],
+                        markersize=self.contour_data["markersize"][i],
                         zorder=self.contour_data["zorder"][i])
 
         # set title
@@ -495,16 +498,16 @@ class Mosaic:
             if (".jpg" == f_extension or ".jpeg" == f_extension):
                 # check quality setting
                 if (savefig_quality is not None):
-                    plt.savefig(savefig_filename, pil_kwargs={"quality": savefig_quality}, bbox_inches="tight")
+                    fig.savefig(savefig_filename, pil_kwargs={"quality": savefig_quality}, bbox_inches="tight")
                 else:
-                    plt.savefig(savefig_filename, bbox_inches="tight")
+                    fig.savefig(savefig_filename, bbox_inches="tight")
             else:
                 if (savefig_quality is not None):
                     # quality specified, but output filename is not a JPG, so show a warning
                     show_warning("The savefig_quality parameter was specified, but is only used for saving JPG files. The " +
                                  "savefig_filename parameter was determined to not be a JPG file, so the quality will be ignored",
                                  stacklevel=1)
-                plt.savefig(savefig_filename, bbox_inches="tight")
+                fig.savefig(savefig_filename, bbox_inches="tight")
 
             # clean up by closing the figure
             plt.close(fig)
@@ -530,6 +533,7 @@ class Mosaic:
                          linewidth: Union[float, int] = 1,
                          linestyle: str = "solid",
                          marker: str = "",
+                         markersize: Optional[Union[float, int]] = None,
                          bring_to_front: bool = False):
         """
         Add geographic contours to a mosaic.
@@ -559,6 +563,9 @@ class Mosaic:
 
             marker (str): 
                 The matplotlib marker used for the contour(s).
+
+            markersize (float or int): 
+                The matplotlib marker size used for the contour(s). Default is matplotlib's default.
 
             bring_to_front (bool): 
                 Plots the contour on top of all other currently plotted objects.
@@ -602,8 +609,8 @@ class Mosaic:
                 constant_lons = [constant_lons]
 
         # Initialize contour data dict if it doesn't exist yet
-        if self.contour_data is None:
-            self.contour_data = {"x": [], "y": [], "color": [], "linewidth": [], "linestyle": [], "marker": [], "zorder": []}  # pragma: nocover
+        if self.contour_data is None:  # pragma: nocover
+            self.contour_data = {"x": [], "y": [], "color": [], "linewidth": [], "linestyle": [], "marker": [], "markersize": [], "zorder": []}
 
         # Obtain the mosaic's projection
         source_proj = pyproj.CRS.from_user_input(cartopy.crs.Geodetic())
@@ -630,6 +637,7 @@ class Mosaic:
             self.contour_data["linewidth"].append(linewidth)
             self.contour_data["linestyle"].append(linestyle)
             self.contour_data["marker"].append(marker)
+            self.contour_data["markersize"].append(markersize)
             self.contour_data["zorder"].append(int(bring_to_front))
 
         # Next handling lines of constant latitude
@@ -653,6 +661,7 @@ class Mosaic:
                 self.contour_data["linewidth"].append(linewidth)
                 self.contour_data["linestyle"].append(linestyle)
                 self.contour_data["marker"].append(marker)
+                self.contour_data["markersize"].append(markersize)
                 self.contour_data["zorder"].append(int(bring_to_front))
 
         # Now handling lines of constant longitude
@@ -676,6 +685,7 @@ class Mosaic:
                 self.contour_data["linewidth"].append(linewidth)
                 self.contour_data["linestyle"].append(linestyle)
                 self.contour_data["marker"].append(marker)
+                self.contour_data["markersize"].append(markersize)
                 self.contour_data["zorder"].append(int(bring_to_front))
 
     def add_mag_contours(self,
@@ -688,6 +698,7 @@ class Mosaic:
                          linewidth: Union[float, int] = 1,
                          linestyle: str = "solid",
                          marker: str = "",
+                         markersize: Optional[Union[float, int]] = None,
                          bring_to_front: bool = False,
                          altitude_km: Union[float, int] = 110):
         """
@@ -721,6 +732,9 @@ class Mosaic:
 
             marker (str): 
                 The matplotlib marker used for the contour(s).
+
+            markersize (float or int): 
+                The matplotlib marker size used for the contour(s). Default is matplotlib's default.
 
             bring_to_front (bool): 
                 Plots the contour on top of all other currently plotted objects.
@@ -769,7 +783,7 @@ class Mosaic:
 
         # Initialize contour data dict if it doesn't exist yet
         if self.contour_data is None:
-            self.contour_data = {"x": [], "y": [], "color": [], "linewidth": [], "linestyle": [], "marker": [], "zorder": []}
+            self.contour_data = {"x": [], "y": [], "color": [], "linewidth": [], "linestyle": [], "marker": [], "markersize": [], "zorder": []}
 
         # Obtain the mosaic's projection
         source_proj = pyproj.CRS.from_user_input(cartopy.crs.Geodetic())
@@ -798,6 +812,7 @@ class Mosaic:
             self.contour_data["linewidth"].append(linewidth)
             self.contour_data["linestyle"].append(linestyle)
             self.contour_data["marker"].append(marker)
+            self.contour_data["markersize"].append(markersize)
             self.contour_data["zorder"].append(int(bring_to_front))
 
         # Next handling lines of constant latitude
@@ -826,6 +841,7 @@ class Mosaic:
                 self.contour_data["linewidth"].append(linewidth)
                 self.contour_data["linestyle"].append(linestyle)
                 self.contour_data["marker"].append(marker)
+                self.contour_data["markersize"].append(markersize)
                 self.contour_data["zorder"].append(int(bring_to_front))
 
         # Now handling lines of constant longitude
@@ -854,4 +870,5 @@ class Mosaic:
                 self.contour_data["linewidth"].append(linewidth)
                 self.contour_data["linestyle"].append(linestyle)
                 self.contour_data["marker"].append(marker)
+                self.contour_data["markersize"].append(markersize)
                 self.contour_data["zorder"].append(int(bring_to_front))

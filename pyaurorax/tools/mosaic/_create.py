@@ -87,17 +87,16 @@ def create(prepped_data, prepped_skymap, timestamp, cartopy_projection, min_elev
         # set image intensity scales
         if (image_intensity_scales is None):
             # defaults to scaling all sites between 0-20000
-            image_intensity_scales = {}
+            iter_intensity_scales = {}
             for site_uid in skymap.site_uid_list:
-                image_intensity_scales[site_uid] = [__DEFAULT_SCALE_MIN, __DEFAULT_SCALE_MAX]
+                iter_intensity_scales[site_uid] = [__DEFAULT_SCALE_MIN, __DEFAULT_SCALE_MAX]
         elif (isinstance(image_intensity_scales, list) is True):
-            image_intensity_scales_dict = {}
+            iter_intensity_scales = {}
             for site_uid in site_list:
-                image_intensity_scales_dict[site_uid] = image_intensity_scales
-            image_intensity_scales = image_intensity_scales_dict
+                iter_intensity_scales[site_uid] = image_intensity_scales
         elif (isinstance(image_intensity_scales, dict) is True):
-            # no action needed
-            pass
+            # already a dictionary
+            iter_intensity_scales = image_intensity_scales
         else:
             raise ValueError("Invalid image_intensity_scales format. Please refer to the documentation for this function.")
 
@@ -187,8 +186,8 @@ def create(prepped_data, prepped_skymap, timestamp, cartopy_projection, min_elev
                 scale_site_uid = site.replace("_asi", "")
                 tmp = scale_intensity(
                     tmp,
-                    min=image_intensity_scales[scale_site_uid][0],  # type: ignore
-                    max=image_intensity_scales[scale_site_uid][1],  # type: ignore
+                    min=iter_intensity_scales[scale_site_uid][0],  # type: ignore
+                    max=iter_intensity_scales[scale_site_uid][1],  # type: ignore
                     top=255,
                     memory_saver=False,
                 )
@@ -206,126 +205,98 @@ def create(prepped_data, prepped_skymap, timestamp, cartopy_projection, min_elev
         if len(unique_timestamps) != 1:
             raise AuroraXError("Error: Images have different timestamps.")
 
-        # Create empty lists for tracking the pixel polygons and their values
-        lon_list = []
-        lat_list = []
-        cmap_vals = []
+        # Create lists for tracking the pixel polygons, their values, and the order
+        # that they are plotted in
+        lon_list = [np.empty((0, 5))]
+        lat_list = [np.empty((0, 5))]
+        cmap_vals = [np.empty((0, 4))]
+        plot_order = [np.empty(0, dtype=np.int64)]
 
         # Set up elevation increment for plotting. We start at the min elevation
         # and plot groups of elevations until reaching 90 deg.
         elev_delta = 0.1
         el = min_el
-
-        # Iterate through all elevation ranges - Always do ASI data first !
+        el_bounds = [el]
         while el < 90:
-
-            # Only iterate through the sites that actually have data
-            for site_id, site_idx in zip(sites_with_data, sites_with_data_idx, strict=False):
-
-                # Skip spectrograph data for now as that should always be plotted last
-                if data.data_types[site_idx] == "spect":
-                    continue
-
-                if spect_colormap is None:
-                    spect_colormap = iter_spect_cmap
-
-                # Get this sites number of channels
-                n_channels = n_channels_dict[site_id]
-
-                # Get all pixels within current elevation threshold
-                el_idx = np.nonzero(np.logical_and(elev[site_idx] > el, elev[site_idx] <= el + elev_delta))[0]
-                if len(el_idx) == 0:
-                    continue
-
-                # Grab this level's filling lat/lons
-                el_lvl_fill_lats = polyfill_lat[site_idx][:, el_idx]
-                el_lvl_fill_lons = polyfill_lon[site_idx][:, el_idx]
-
-                # Grab this level's data values
-                if n_channels == 1:
-                    el_lvl_cmap_vals = all_images[site_id][el_idx]
-                else:
-                    el_lvl_cmap_vals = all_images[site_id][el_idx, :]
-
-                # # Mask any nans that may have slipped through - done as a precaution
-                nan_mask = ~np.isnan(el_lvl_fill_lats).any(axis=0) & ~np.isnan(el_lvl_fill_lons).any(axis=0)
-                if n_channels == 1:
-                    nan_mask = nan_mask & ~np.isnan(el_lvl_cmap_vals)
-                else:
-                    nan_mask = nan_mask & ~np.isnan(el_lvl_cmap_vals).any(axis=1)
-
-                el_lvl_fill_lats = el_lvl_fill_lats[:, nan_mask]
-                el_lvl_fill_lons = el_lvl_fill_lons[:, nan_mask]
-                if n_channels == 1:
-                    el_lvl_cmap_vals = el_lvl_cmap_vals[nan_mask]
-                else:
-                    el_lvl_cmap_vals = el_lvl_cmap_vals[nan_mask, :]
-
-                # Convert pixel values to a normalized float
-                el_lvl_colors = el_lvl_cmap_vals.astype(np.float32) / 255.0
-
-                # Append polygon lat/lons and values to master lists
-                if n_channels == 1:
-                    cmap = plt.get_cmap(iter_cmap)
-                    for k in range(len(el_lvl_fill_lats[0, :])):
-                        lon_list.append(el_lvl_fill_lons[:, k])
-                        lat_list.append(el_lvl_fill_lats[:, k])
-                        cmap_vals.append(cmap(el_lvl_colors[k]))
-                else:
-                    for k in range(len(el_lvl_fill_lats[0, :])):
-                        lon_list.append(el_lvl_fill_lons[:, k])
-                        lat_list.append(el_lvl_fill_lats[:, k])
-                        cmap_vals.append(el_lvl_colors[k, :])
-
             el += elev_delta
+            el_bounds.append(el)
+        n_el_lvls = len(el_bounds) - 1
 
-        # Repeat the above, but for spectrograph data now
-        el = min_el
-        while el < 90:
+        # Only iterate through the sites that actually have data
+        for site_id, site_idx in zip(sites_with_data, sites_with_data_idx, strict=False):
 
-            # Only iterate through the sites that actually have data
-            for site_id, site_idx in zip(sites_with_data, sites_with_data_idx, strict=False):
+            # Set the colormap based on if this is ASI or spectrograph data
+            if data.data_types[site_idx] == "spect":
+                site_cmap = iter_spect_cmap
+            else:
+                site_cmap = iter_cmap
+            if spect_colormap is None:
+                spect_colormap = iter_spect_cmap
 
-                # Now doing spect data
-                if data.data_types[site_idx] != "spect":
-                    continue
+            # Get this sites number of channels
+            n_channels = n_channels_dict[site_id]
 
-                # Get this sites number of channels
-                n_channels = n_channels_dict[site_id]
+            # Get the elevation level that each pixel is in
+            el_lvl = np.searchsorted(np.array(el_bounds, dtype=elev[site_idx].dtype), elev[site_idx], side="left") - 1
 
-                # Get all pixels within current elevation threshold
-                el_idx = np.nonzero(np.logical_and(elev[site_idx] > el, elev[site_idx] <= el + elev_delta))[0]
-                if len(el_idx) == 0:
-                    continue
+            # Get all pixels within the elevation thresholds
+            el_idx = np.nonzero(np.logical_and(el_lvl >= 0, el_lvl < n_el_lvls))[0]
+            if len(el_idx) == 0:
+                continue
 
-                # Grab this level's filling lat/lons
-                el_lvl_fill_lats = polyfill_lat[site_idx][:, el_idx]
-                el_lvl_fill_lons = polyfill_lon[site_idx][:, el_idx]
+            # Grab the filling lat/lons
+            el_lvl_fill_lats = polyfill_lat[site_idx][:, el_idx]
+            el_lvl_fill_lons = polyfill_lon[site_idx][:, el_idx]
 
-                # Grab this level's data values
+            # Grab the data values
+            if n_channels == 1:
                 el_lvl_cmap_vals = all_images[site_id][el_idx]
+            else:
+                el_lvl_cmap_vals = all_images[site_id][el_idx, :]
 
-                # # Mask any nans that may have slipped through - done as a precaution
-                nan_mask = ~np.isnan(el_lvl_fill_lats).any(axis=0) & ~np.isnan(el_lvl_fill_lons).any(axis=0) & ~np.isnan(el_lvl_cmap_vals)
+            # # Mask any nans that may have slipped through - done as a precaution
+            nan_mask = ~np.isnan(el_lvl_fill_lats).any(axis=0) & ~np.isnan(el_lvl_fill_lons).any(axis=0)
+            if n_channels == 1:
+                nan_mask = nan_mask & ~np.isnan(el_lvl_cmap_vals)
+            else:
+                nan_mask = nan_mask & ~np.isnan(el_lvl_cmap_vals).any(axis=1)
 
-                el_lvl_fill_lats = el_lvl_fill_lats[:, nan_mask]
-                el_lvl_fill_lons = el_lvl_fill_lons[:, nan_mask]
+            el_lvl_fill_lats = el_lvl_fill_lats[:, nan_mask]
+            el_lvl_fill_lons = el_lvl_fill_lons[:, nan_mask]
+            if n_channels == 1:
                 el_lvl_cmap_vals = el_lvl_cmap_vals[nan_mask]
+            else:
+                el_lvl_cmap_vals = el_lvl_cmap_vals[nan_mask, :]
 
-                # Convert pixel values to a normalized float
-                el_lvl_colors = el_lvl_cmap_vals.astype(np.float32) / 255.0
+            # Convert pixel values to a normalized float
+            el_lvl_colors = el_lvl_cmap_vals.astype(np.float32) / 255.0
 
-                # Append polygon lat/lons and values to master lists
-                cmap = plt.get_cmap(iter_spect_cmap)
-                for k in range(len(el_lvl_fill_lats[0, :])):
-                    lon_list.append(el_lvl_fill_lons[:, k])
-                    lat_list.append(el_lvl_fill_lats[:, k])
-                    cmap_vals.append(cmap(el_lvl_colors[k]))
+            # Convert to RGBA colors, single channel data uses the colormap
+            if n_channels == 1:
+                el_lvl_colors = plt.get_cmap(site_cmap)(el_lvl_colors)
+            else:
+                el_lvl_colors = np.column_stack((el_lvl_colors, np.ones(len(el_lvl_colors))))
 
-            el += elev_delta
+            # Pixels are plotted in order of elevation level - Always do ASI data first, as
+            # spectrograph data should always be plotted last
+            el_lvl = el_lvl[el_idx][nan_mask]
+            if data.data_types[site_idx] == "spect":
+                el_lvl = el_lvl + n_el_lvls
+
+            # Append polygon lat/lons, values, and plotting order to master lists
+            lon_list.append(el_lvl_fill_lons.T)
+            lat_list.append(el_lvl_fill_lats.T)
+            cmap_vals.append(el_lvl_colors)
+            plot_order.append(el_lvl)
+
+        # Sort the polygons into the order that they are plotted in
+        sort_idx = np.argsort(np.concatenate(plot_order), kind="stable")
+        all_lons = np.concatenate(lon_list)[sort_idx]
+        all_lats = np.concatenate(lat_list)[sort_idx]
+        all_cmap_vals = np.concatenate(cmap_vals)[sort_idx]
 
         # Use our transformer object to convert the lat/lon polygons into projection coordinates.
-        lons, lats = transformer.transform(np.array(lon_list), np.array(lat_list))
+        lons, lats = transformer.transform(all_lons, all_lats)
 
         # Format polygons for creation of PolyCollection object
         lonlat_polygons = np.empty((lons.shape[0], 5, 2))
@@ -336,7 +307,7 @@ def create(prepped_data, prepped_skymap, timestamp, cartopy_projection, min_elev
         # their corresponding RGB value
         img_data_poly = matplotlib.collections.PolyCollection(
             lonlat_polygons,  # type: ignore
-            facecolors=cmap_vals,
+            facecolors=all_cmap_vals,
             array=None,
             # clim=[0.0, 1.0],
             edgecolors="face",

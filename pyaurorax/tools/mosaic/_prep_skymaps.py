@@ -116,57 +116,22 @@ def __flatten_skymap(processing_dict):
         # Convert altitudes to km for interpolation
         interpol_alts = altitudes / 1000
 
-        # iterate through each image pixel
-        for ii in range(0, height - 1):
-            for jj in range(0, width - 1):
+        # Use interpolation to obtain the lats / lons of all pixel corners at the input height
+        corner_lons = scipy.interpolate.interp1d(interpol_alts, lons, axis=0, kind='linear', bounds_error=False, fill_value='extrapolate')(height_km)
+        corner_lats = scipy.interpolate.interp1d(interpol_alts, lats, axis=0, kind='linear', bounds_error=False, fill_value='extrapolate')(height_km)
+        corner_lons = corner_lons[0:height, 0:width]
+        corner_lats = corner_lats[0:height, 0:width]
 
-                if np.isnan(elev[ii, jj]):
-                    continue
+        # Grab the coordinates of the four corners of each pixel (polygon)
+        pix_lons = np.array([corner_lons[:-1, :-1], corner_lons[:-1, 1:], corner_lons[1:, 1:], corner_lons[1:, :-1], corner_lons[:-1, :-1]])
+        pix_lats = np.array([corner_lats[:-1, :-1], corner_lats[:-1, 1:], corner_lats[1:, 1:], corner_lats[1:, :-1], corner_lats[:-1, :-1]])
 
-                # NOTE: Should skip interpolation if using default altitude for efficiency - for
-                # now its fine grab the longitudes of the corners of this pixel, at all three
-                # assumed altitudes included in the skymap, and then use interpolation to obtain
-                # the pixel corner coordinates at the input height. Then add this array of
-                # coordinates (polygon) to the filling array.
-                # lon1 = np.interp(height_km, interpol_alts, lons[:, ii, jj])
-                # lon2 = np.interp(height_km, interpol_alts, lons[:, ii, jj + 1])
-                # lon3 = np.interp(height_km, interpol_alts, lons[:, ii + 1, jj + 1])
-                # lon4 = np.interp(height_km, interpol_alts, lons[:, ii + 1, jj])
-                lon1 = scipy.interpolate.interp1d(interpol_alts, lons[:, ii, jj], kind='linear', bounds_error=False,
-                                                  fill_value='extrapolate')(height_km)
-                lon2 = scipy.interpolate.interp1d(interpol_alts, lons[:, ii, jj + 1], kind='linear', bounds_error=False,
-                                                  fill_value='extrapolate')(height_km)
-                lon3 = scipy.interpolate.interp1d(interpol_alts, lons[:, ii + 1, jj + 1], kind='linear', bounds_error=False,
-                                                  fill_value='extrapolate')(height_km)
-                lon4 = scipy.interpolate.interp1d(interpol_alts, lons[:, ii + 1, jj], kind='linear', bounds_error=False,
-                                                  fill_value='extrapolate')(height_km)
-                
-                pix_lons = np.array([lon1, lon2, lon3, lon4, lon1])
-                if np.isnan(pix_lons).any():
-                    # Skip any nans, as we only fill pixels with 4 finite corners
-                    continue
+        # Skip any nans, as we only fill pixels with 4 finite corners
+        pix_mask = ~np.isnan(elev[:-1, :-1]) & ~np.isnan(pix_lons).any(axis=0) & ~np.isnan(pix_lats).any(axis=0)
 
-                # repeat the above for latitudes.
-                # lat1 = np.interp(height_km, interpol_alts, lats[:, ii, jj])
-                # lat2 = np.interp(height_km, interpol_alts, lats[:, ii, jj + 1])
-                # lat3 = np.interp(height_km, interpol_alts, lats[:, ii + 1, jj + 1])
-                # lat4 = np.interp(height_km, interpol_alts, lats[:, ii + 1, jj])
-                lat1 = scipy.interpolate.interp1d(interpol_alts, lats[:, ii, jj], kind='linear', bounds_error=False,
-                                                  fill_value='extrapolate')(height_km)
-                lat2 = scipy.interpolate.interp1d(interpol_alts, lats[:, ii, jj + 1], kind='linear', bounds_error=False,
-                                                  fill_value='extrapolate')(height_km)
-                lat3 = scipy.interpolate.interp1d(interpol_alts, lats[:, ii + 1, jj + 1], kind='linear', bounds_error=False,
-                                                  fill_value='extrapolate')(height_km)
-                lat4 = scipy.interpolate.interp1d(interpol_alts, lats[:, ii + 1, jj], kind='linear', bounds_error=False,
-                                                  fill_value='extrapolate')(height_km)
-
-                pix_lats = np.array([lat1, lat2, lat3, lat4, lat1])
-                if np.isnan(np.array(pix_lats)).any():
-                    # Skip any nans, as we only fill pixels with 4 finite corners
-                    continue  # pragma: nocover
-
-                site_polyfill_lon[:, ii, jj] = pix_lons
-                site_polyfill_lat[:, ii, jj] = pix_lats
+        # Add these arrays of coordinates (polygons) to the filling arrays
+        site_polyfill_lon[:, :-1, :-1] = np.where(pix_mask, pix_lons, 0.0)
+        site_polyfill_lat[:, :-1, :-1] = np.where(pix_mask, pix_lats, 0.0)
 
         # Flatten this site's filling and elevation arrays and insert them into master arrays
         polyfill_lon = np.reshape(site_polyfill_lon, (5, width * height))

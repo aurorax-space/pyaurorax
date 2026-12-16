@@ -90,7 +90,7 @@ class MosaicManager:
 
             spect_cmap (str): 
                 The matplotlib colormap to use for the colorbar if working with spectrograph
-                data. Default is `gnuplot`.
+                data. Default is `gnuplot2`.
 
             image_intensity_scales (List or Dict): 
                 Ranges for scaling images. Either a a list with 2 elements which will scale all sites with 

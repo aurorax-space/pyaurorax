@@ -140,6 +140,29 @@ def test_input_errors(at, themis_mosaic_data, capsys):
 
 
 @pytest.mark.tools
+def test_multiple_prepped_data(at, themis_mosaic_data):
+    # init, prep each site on its own
+    mosaic_dt = themis_mosaic_data["dt"]
+    prepped_images = [at.mosaic.prep_images([x]) for x in themis_mosaic_data["raw_data"]]
+    prepped_skymaps = [at.mosaic.prep_skymaps([x], 110) for x in themis_mosaic_data["skymaps"]]
+
+    # create projection
+    center_lat = -100.0
+    center_lon = 55.0
+    projection_obj = cartopy.crs.NearsidePerspective(central_longitude=center_lat, central_latitude=center_lon)
+
+    # create mosaic, using the default scaling
+    mosaic = at.mosaic.create(prepped_images, prepped_skymaps, mosaic_dt, projection_obj)
+    assert isinstance(mosaic.polygon_data, list) is True
+    assert len(mosaic.polygon_data) == 2  # type: ignore
+
+    # create mosaic, scaling all sites the same
+    mosaic = at.mosaic.create(prepped_images, prepped_skymaps, mosaic_dt, projection_obj, image_intensity_scales=[2000, 8000])
+    assert isinstance(mosaic.polygon_data, list) is True
+    assert len(mosaic.polygon_data) == 2  # type: ignore
+
+
+@pytest.mark.tools
 def test_spect_and_rgb_mosaic(at, trex_spect_mosaic_data, capsys):
     # init
     mosaic_dt = trex_spect_mosaic_data["dt"]
@@ -171,6 +194,24 @@ def test_spect_mosaic(at, trex_spect_mosaic_data, capsys):
     # create mosaic
     mosaic = at.mosaic.create(prepped_images, prepped_skymaps, mosaic_dt, projection_obj, spect_cmap="Greens_r")
     assert isinstance(mosaic, Mosaic) is True
+
+
+@pytest.mark.tools
+def test_spect_mosaic_default_cmap(at, trex_spect_mosaic_data):
+    # init
+    mosaic_dt = trex_spect_mosaic_data["dt"]
+    prepped_images = trex_spect_mosaic_data["prepped_spect_images"]
+    prepped_skymaps = trex_spect_mosaic_data["prepped_spect_skymaps"]
+
+    # create projection
+    center_lat = -100.0
+    center_lon = 55.0
+    projection_obj = cartopy.crs.NearsidePerspective(central_longitude=center_lat, central_latitude=center_lon)
+
+    # create mosaic
+    mosaic = at.mosaic.create(prepped_images, prepped_skymaps, mosaic_dt, projection_obj)
+    assert isinstance(mosaic, Mosaic) is True
+    assert mosaic.spect_cmap == "gnuplot2"
 
 
 @pytest.mark.tools

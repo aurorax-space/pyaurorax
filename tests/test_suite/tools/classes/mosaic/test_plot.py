@@ -98,6 +98,29 @@ def test_simple_spect(mock_show, plot_cleanup, at, trex_spect_mosaic_data, capsy
 
 @pytest.mark.tools
 @patch("matplotlib.pyplot.show")
+def test_rayleighs(mock_show, plot_cleanup, at, themis_mosaic_data):
+    # init
+    mosaic_dt = themis_mosaic_data["dt"]
+    prepped_images = themis_mosaic_data["prepped_images"]
+    prepped_skymaps = themis_mosaic_data["prepped_skymaps"]
+
+    # create projection
+    center_lat = -100.0
+    center_lon = 55.0
+    projection_obj = cartopy.crs.NearsidePerspective(central_longitude=center_lat, central_latitude=center_lon)
+
+    # create mosaic
+    mosaic = at.mosaic.create(prepped_images, prepped_skymaps, mosaic_dt, projection_obj)
+
+    # plot with the default colorbar colormap, and with a specific one
+    map_extent = [-145, -65, 35, 80]
+    mosaic.plot(map_extent, rayleighs=True)
+    mosaic.plot(map_extent, rayleighs=True, cbar_colormap="gist_heat")
+    assert mock_show.call_count == 2
+
+
+@pytest.mark.tools
+@patch("matplotlib.pyplot.show")
 def test_add_contours(mock_show, plot_cleanup, at, themis_mosaic_data):
     # init
     mosaic_dt = themis_mosaic_data["dt"]
@@ -117,14 +140,22 @@ def test_add_contours(mock_show, plot_cleanup, at, themis_mosaic_data):
     mosaic.add_geo_contours(constant_lats=[62, 72], color="red", linewidth=3, bring_to_front=True)
     lat_locs = np.arange(0, 90, 10)
     lon_locs = np.arange(-180, 0, 20)
-    mosaic.add_geo_contours(constant_lats=lat_locs, constant_lons=lon_locs, linestyle="--", color="black")
-    mosaic.add_mag_contours(mosaic_dt, constant_lats=lat_locs, constant_lons=lon_locs, linestyle="--", color="black")
+    mosaic.add_geo_contours(constant_lats=lat_locs, constant_lons=lon_locs, linestyle="--", color="black", marker=".", markersize=2)
+    mosaic.add_mag_contours(mosaic_dt, constant_lats=lat_locs, constant_lons=lon_locs, linestyle="--", color="black", marker=".", markersize=2)
     mosaic.add_geo_contours(constant_lats=80, constant_lons=-130.3, linestyle="--", color="black")
     mosaic.add_mag_contours(mosaic_dt, constant_lats=80, constant_lons=-130.3, linestyle="--", color="black", altitude_km=230)
     custom_lats = [40, 43, 47, 47, 45, 40]
     custom_lons = [-145, -125, -125, -135, -140, -145]
     mosaic.add_geo_contours(lats=custom_lats, lons=custom_lons, linestyle="dashdot", linewidth=3, color="blue", bring_to_front=True)
     mosaic.add_mag_contours(mosaic_dt, lats=custom_lats, lons=custom_lons, linestyle="dashdot", linewidth=3, color="blue", bring_to_front=True)
+    mosaic.add_geo_contours(lats=custom_lats, lons=custom_lons, marker="o", markersize=4.5)
+    mosaic.add_mag_contours(mosaic_dt, lats=custom_lats, lons=custom_lons, marker="o", markersize=4.5)
+
+    # check the marker sizes, the default is None
+    assert mosaic.contour_data is not None
+    assert mosaic.contour_data["markersize"][0] is None
+    assert mosaic.contour_data["markersize"][-1] == 4.5
+    assert len(mosaic.contour_data["markersize"]) == len(mosaic.contour_data["x"])
 
     map_extent = [-145, -65, 35, 80]
     with warnings.catch_warnings(record=True) as w:

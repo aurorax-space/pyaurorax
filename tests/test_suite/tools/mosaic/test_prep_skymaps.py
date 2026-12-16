@@ -58,6 +58,30 @@ def test_other_args(at, themis_mosaic_data, capsys):
 
 
 @pytest.mark.tools
+def test_pixel_corners(at, themis_mosaic_data):
+
+    # init
+    skymap = themis_mosaic_data["skymaps"][0]
+    assert skymap.full_map_altitude[1] == 110000
+
+    prepped_skymaps = at.mosaic.prep_skymaps([skymap], height_km=110)
+
+    # at a skymap altitude, a pixel should be filled using its four corners in the skymap
+    height, width = skymap.full_elevation.shape
+    ii = height // 2
+    jj = width // 2
+    lats = skymap.full_map_latitude[1]
+    corner_lats = [lats[ii, jj], lats[ii, jj + 1], lats[ii + 1, jj + 1], lats[ii + 1, jj], lats[ii, jj]]
+    assert np.allclose(prepped_skymaps.polyfill_lat[0][:, ii * width + jj], corner_lats)
+
+    # pixels with no elevation are not filled
+    idxs = np.where(np.isnan(prepped_skymaps.elevation[0]))[0]
+    assert len(idxs) > 0
+    assert np.all(prepped_skymaps.polyfill_lat[0][:, idxs] == 0.0)
+    assert np.all(prepped_skymaps.polyfill_lon[0][:, idxs] == 0.0)
+
+
+@pytest.mark.tools
 def test_spect(at, trex_spect_mosaic_data):
 
     # init
