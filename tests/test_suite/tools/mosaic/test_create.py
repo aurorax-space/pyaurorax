@@ -12,9 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import copy
 import pytest
 import cartopy.crs
 import datetime
+import numpy as np
 from pyaurorax.tools import Mosaic
 from pyaurorax.exceptions import AuroraXError
 
@@ -192,6 +194,102 @@ def test_spect_mosaic_zero_frame(at, trex_spect_mosaic_data, capsys):
         _ = at.mosaic.create(prepped_images, prepped_skymaps, mosaic_dt, projection_obj)
 
     assert "Images have different timestamps" in str(e_info)
+
+
+@pytest.mark.tools
+def test_missing_frame(at, trex_rgb_mosaic_data):
+    # init
+    mosaic_dt = trex_rgb_mosaic_data["dt"]
+    prepped_skymaps = trex_rgb_mosaic_data["prepped_skymaps"]
+
+    # remove the first frame from the first site
+    raw_data = list(trex_rgb_mosaic_data["raw_data"])
+    raw_data[0] = copy.copy(raw_data[0])
+    raw_data[0].data = raw_data[0].data[:, :, :, 1:]
+    raw_data[0].timestamp = raw_data[0].timestamp[1:]
+    prepped_images = at.mosaic.prep_images(raw_data)
+    assert np.all(np.isnan(prepped_images.images[prepped_images.site_uid_list[0]][:, :, :, 0]))
+
+    # create projection
+    center_lat = -100.0
+    center_lon = 55.0
+    projection_obj = cartopy.crs.NearsidePerspective(central_longitude=center_lat, central_latitude=center_lon)
+
+    # create mosaics, the site with the missing frame should be left out
+    mosaic = at.mosaic.create(prepped_images, prepped_skymaps, mosaic_dt, projection_obj)
+    mosaic_all_sites = at.mosaic.create(trex_rgb_mosaic_data["prepped_images"], prepped_skymaps, mosaic_dt, projection_obj)
+    assert isinstance(mosaic, Mosaic) is True
+    assert 0 < len(mosaic.polygon_data.get_paths()) < len(mosaic_all_sites.polygon_data.get_paths())  # type: ignore
+
+
+@pytest.mark.tools
+def test_spect_before_asi(at, trex_spect_mosaic_data):
+    # init
+    mosaic_dt = trex_spect_mosaic_data["dt"]
+    rgb_data, spect_data = trex_spect_mosaic_data["raw_data"]
+    rgb_skymap, spect_skymap = trex_spect_mosaic_data["skymaps"]
+
+    # make the imager data be from the same site as the spectrograph data
+    rgb_data = copy.copy(rgb_data)
+    rgb_data.metadata = [{**rgb_data.metadata[0], "site_unique_id": "luck"}]
+
+    # create projection
+    center_lat = -100.0
+    center_lon = 55.0
+    projection_obj = cartopy.crs.NearsidePerspective(central_longitude=center_lat, central_latitude=center_lon)
+
+    # create mosaics, the order of the data should not matter
+    prepped_images = at.mosaic.prep_images([spect_data, rgb_data])
+    prepped_skymaps = at.mosaic.prep_skymaps([spect_skymap, rgb_skymap], 110)
+    assert prepped_images.site_uid_list == ["luck", "luck_asi"]
+    mosaic = at.mosaic.create(prepped_images, prepped_skymaps, mosaic_dt, projection_obj)
+    mosaic_asi_first = at.mosaic.create(trex_spect_mosaic_data["prepped_images"], trex_spect_mosaic_data["prepped_skymaps"], mosaic_dt,
+                                        projection_obj)
+    assert np.array_equal(mosaic.polygon_data.get_facecolor(), mosaic_asi_first.polygon_data.get_facecolor())  # type: ignore
+
+
+@pytest.mark.tools
+def test_spect_missing_frame(at, trex_spect_mosaic_data):
+    # init
+    mosaic_dt = trex_spect_mosaic_data["dt"]
+    prepped_images = copy.deepcopy(trex_spect_mosaic_data["prepped_images"])
+    prepped_skymaps = trex_spect_mosaic_data["prepped_skymaps"]
+
+    # remove all spectrograph data
+    prepped_images.images["luck"][:] = np.nan
+
+    # create projection
+    center_lat = -100.0
+    center_lon = 55.0
+    projection_obj = cartopy.crs.NearsidePerspective(central_longitude=center_lat, central_latitude=center_lon)
+
+    # create mosaic
+    mosaic = at.mosaic.create(prepped_images, prepped_skymaps, mosaic_dt, projection_obj)
+    assert isinstance(mosaic, Mosaic) is True
+
+
+@pytest.mark.tools
+def test_partial_nan_frame(at, themis_mosaic_data, trex_rgb_mosaic_data, trex_spect_mosaic_data):
+    # create projection
+    center_lat = -100.0
+    center_lon = 55.0
+    projection_obj = cartopy.crs.NearsidePerspective(central_longitude=center_lat, central_latitude=center_lon)
+
+    for mosaic_data in [themis_mosaic_data, trex_rgb_mosaic_data, trex_spect_mosaic_data]:
+        # init
+        mosaic_dt = mosaic_data["dt"]
+        prepped_images = copy.deepcopy(mosaic_data["prepped_images"])
+        prepped_skymaps = mosaic_data["prepped_skymaps"]
+
+        # set half of each image to nan
+        for site_uid in prepped_images.site_uid_list:
+            height = prepped_images.images[site_uid].shape[0]
+            prepped_images.images[site_uid][0:height // 2] = np.nan
+
+        # create mosaics, the nan pixels should be left out
+        mosaic = at.mosaic.create(prepped_images, prepped_skymaps, mosaic_dt, projection_obj)
+        mosaic_all_pixels = at.mosaic.create(mosaic_data["prepped_images"], prepped_skymaps, mosaic_dt, projection_obj)
+        assert 0 < len(mosaic.polygon_data.get_paths()) < len(mosaic_all_pixels.polygon_data.get_paths())  # type: ignore
 
 
 @pytest.mark.tools

@@ -145,6 +145,7 @@ def prep_images(image_list, data_attribute, spect_emission, spect_band, spect_ba
     #
     start_dt = image_list[0].timestamp[0]
     end_dt = image_list[0].timestamp[-1]
+    cadence_timestamps = image_list[0].timestamp
     for site_data in image_list:
         this_start_dt = site_data.timestamp[0]
         this_end_dt = site_data.timestamp[-1]
@@ -152,7 +153,11 @@ def prep_images(image_list, data_attribute, spect_emission, spect_band, spect_ba
             start_dt = this_start_dt
         if (this_end_dt > end_dt):
             end_dt = this_end_dt
-    cadence = __determine_cadence(image_list[0].timestamp)
+
+        # NOTE: we use the first site with more than one frame, since a site with only one frame has no cadence
+        if (len(cadence_timestamps) == 1):
+            cadence_timestamps = site_data.timestamp
+    cadence = __determine_cadence(cadence_timestamps)
 
     # cadence will be a float if and only if __determine_cadence() decides that burst
     # data has been passed in. If that's the case, we need to be careful with

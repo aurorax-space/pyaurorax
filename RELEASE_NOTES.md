@@ -13,6 +13,9 @@ Version 1.28.0 (2026-12-13)
 - removed the altitude range limits in `aurorax.tools.keogram`, `ccd_contour`, and `bounding_box`, altitudes outside of the skymap altitudes are now extrapolated
 - bugfix for `set_geographic_latitudes()` and `set_magnetic_latitudes()` failing for spectrograph keograms when the altitude was not one of the skymap altitudes
 - bugfix for spectrograph data in mosaics being offset by half a spatial bin, skymap lats/lons are now treated as bin centers in `aurorax.tools.mosaic.prep_skymaps()`
+- bugfix for `aurorax.tools.mosaic.create()` failing when a site had no data for the requested timestamp, that site (and any nan pixels) are now left out
+- bugfix for `aurorax.tools.mosaic.prep_images()` failing when the first site only had one frame
+- bugfix for `aurorax.tools.mosaic.create()` failing when spectrograph data was listed before imager data from the same site
 
 
 Version 1.27.1 (2026-11-19)

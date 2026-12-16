@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import copy
 import pytest
 import warnings
 from pyaurorax.tools import MosaicData
@@ -35,6 +36,21 @@ def test_simple(at, themis_mosaic_data, capsys):
     prepped_data.pretty_print()
     captured_stdout = capsys.readouterr().out
     assert captured_stdout != ""
+
+
+@pytest.mark.tools
+def test_single_frame_site(at, trex_rgb_mosaic_data):
+
+    # init, only keep the last frame of the first site
+    data = list(trex_rgb_mosaic_data["raw_data"])
+    data[0] = copy.copy(data[0])
+    data[0].data = data[0].data[:, :, :, -1:]
+    data[0].timestamp = data[0].timestamp[-1:]
+
+    prepped_data = at.mosaic.prep_images(data)
+
+    assert isinstance(prepped_data, MosaicData)
+    assert len(prepped_data.timestamps) == len(data[1].timestamp)
 
 
 @pytest.mark.tools

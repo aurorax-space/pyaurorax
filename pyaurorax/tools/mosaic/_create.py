@@ -115,7 +115,6 @@ def create(prepped_data, prepped_skymap, timestamp, cartopy_projection, min_elev
         # we need lists to keep track of which sites actually have data for this frame.
         sites_with_data = []
         sites_with_data_idx = []
-        datatypes_with_data = []
 
         # Determine the frame index of data the corresponds to the requested timestamp
         minimum_timestamp = (np.array(data.timestamps))[np.argmin(np.array(data.timestamps))]
@@ -157,8 +156,8 @@ def create(prepped_data, prepped_skymap, timestamp, cartopy_projection, min_elev
 
                 tmp = flattened_rayleighs
 
-                if (np.sum(tmp) == 0.0):
-                    # If it's sum is zero, we know there is no data so we can simply continue.
+                if (np.nansum(tmp) == 0.0):
+                    # If it's sum is zero (or it is all nans), we know there is no data so we can simply continue.
                     continue
 
                 # Scale this site's data based on previously defined scaling bounds
@@ -180,18 +179,16 @@ def create(prepped_data, prepped_skymap, timestamp, cartopy_projection, min_elev
 
                 tmp = flattened_img
 
-                if (np.sum(tmp) == 0.0):
-                    # If it's sum is zero, we know there is no data so we can simply continue.
-                    continue  # pragma: nocover
-
-                if "_asi" in site:
-                    site = site.replace("_asi", "")
+                if (np.nansum(tmp) == 0.0):
+                    # If it's sum is zero (or it is all nans), we know there is no data so we can simply continue.
+                    continue
 
                 # Scale this site's data based on previously defined scaling bounds
+                scale_site_uid = site.replace("_asi", "")
                 tmp = scale_intensity(
                     tmp,
-                    min=image_intensity_scales[site][0],  # type: ignore
-                    max=image_intensity_scales[site][1],  # type: ignore
+                    min=image_intensity_scales[scale_site_uid][0],  # type: ignore
+                    max=image_intensity_scales[scale_site_uid][1],  # type: ignore
                     top=255,
                     memory_saver=False,
                 )
@@ -201,10 +198,9 @@ def create(prepped_data, prepped_skymap, timestamp, cartopy_projection, min_elev
                 unique_timestamps.append(meta_timestamp)
 
             # Append sites to respective lists, and add image data to master list
-            datatypes_with_data.append(data.data_types[idx_for_dataype])
             sites_with_data.append(site)
             sites_with_data_idx.append(np.where(site_list_arr == site)[0][0])
-            all_images[site] = tmp.astype(np.int32)
+            all_images[site] = np.floor(tmp)
 
         # This checks to make sure all images have the same timestamps
         if len(unique_timestamps) != 1:
@@ -227,7 +223,7 @@ def create(prepped_data, prepped_skymap, timestamp, cartopy_projection, min_elev
             for site_id, site_idx in zip(sites_with_data, sites_with_data_idx, strict=False):
 
                 # Skip spectrograph data for now as that should always be plotted last
-                if datatypes_with_data[site_idx] == "spect":
+                if data.data_types[site_idx] == "spect":
                     continue
 
                 if spect_colormap is None:
@@ -253,6 +249,10 @@ def create(prepped_data, prepped_skymap, timestamp, cartopy_projection, min_elev
 
                 # # Mask any nans that may have slipped through - done as a precaution
                 nan_mask = ~np.isnan(el_lvl_fill_lats).any(axis=0) & ~np.isnan(el_lvl_fill_lons).any(axis=0)
+                if n_channels == 1:
+                    nan_mask = nan_mask & ~np.isnan(el_lvl_cmap_vals)
+                else:
+                    nan_mask = nan_mask & ~np.isnan(el_lvl_cmap_vals).any(axis=1)
 
                 el_lvl_fill_lats = el_lvl_fill_lats[:, nan_mask]
                 el_lvl_fill_lons = el_lvl_fill_lons[:, nan_mask]
@@ -287,7 +287,7 @@ def create(prepped_data, prepped_skymap, timestamp, cartopy_projection, min_elev
             for site_id, site_idx in zip(sites_with_data, sites_with_data_idx, strict=False):
 
                 # Now doing spect data
-                if datatypes_with_data[site_idx] != "spect":
+                if data.data_types[site_idx] != "spect":
                     continue
 
                 # Get this sites number of channels
@@ -306,7 +306,7 @@ def create(prepped_data, prepped_skymap, timestamp, cartopy_projection, min_elev
                 el_lvl_cmap_vals = all_images[site_id][el_idx]
 
                 # # Mask any nans that may have slipped through - done as a precaution
-                nan_mask = ~np.isnan(el_lvl_fill_lats).any(axis=0) & ~np.isnan(el_lvl_fill_lons).any(axis=0)
+                nan_mask = ~np.isnan(el_lvl_fill_lats).any(axis=0) & ~np.isnan(el_lvl_fill_lons).any(axis=0) & ~np.isnan(el_lvl_cmap_vals)
 
                 el_lvl_fill_lats = el_lvl_fill_lats[:, nan_mask]
                 el_lvl_fill_lons = el_lvl_fill_lons[:, nan_mask]
