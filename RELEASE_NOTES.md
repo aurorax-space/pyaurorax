@@ -21,6 +21,7 @@ Version 1.28.0 (2026-12-13)
 - bugfix for `aurorax.tools.mosaic.create()` failing with lists of prepped data when `image_intensity_scales` was not a dictionary
 - bugfix for plotting a mosaic with `rayleighs=True` failing when `cbar_colormap` was not supplied, it now defaults to `gray`
 - bugfix for mosaics with only spectrograph data not getting the default spectrograph colormap and colorbar
+- performance improvements for `aurorax.tools.scale_intensity()` when `min` and `max` are supplied
 
 
 Version 1.27.1 (2026-11-19)

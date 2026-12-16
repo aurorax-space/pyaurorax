@@ -53,6 +53,28 @@ def test_specific_floor_and_ceiling(at, themis_single_file):
 
 
 @pytest.mark.tools
+def test_specific_floor_and_ceiling_all_frames(at, themis_single_file, trex_rgb_single_file):
+    # single channel, each frame should match being scaled on its own
+    img = themis_single_file.data
+    img_scaled = at.scale_intensity(img, min=1000, max=10000)
+    assert img_scaled.shape == img.shape
+    assert img_scaled.dtype == img.dtype
+    for i in range(0, img.shape[-1]):
+        assert np.array_equal(img_scaled[:, :, i], at.scale_intensity(img[:, :, i], min=1000, max=10000))
+
+    # three channel
+    img = trex_rgb_single_file.data
+    img_scaled = at.scale_intensity(img, min=10, max=105)
+    assert img_scaled.shape == img.shape
+    assert img_scaled.dtype == img.dtype
+    for i in range(0, img.shape[-1]):
+        assert np.array_equal(img_scaled[:, :, :, i], at.scale_intensity(img[:, :, :, i], min=10, max=105))
+
+    # memory saver off should give the same result
+    assert np.array_equal(img_scaled, at.scale_intensity(img, min=10, max=105, memory_saver=False))
+
+
+@pytest.mark.tools
 def test_same_floor_and_ceiling(at, themis_single_file):
     img = themis_single_file.data[:, :, 0:5]
     img_scaled = at.scale_intensity(img, min=1000, max=1000)

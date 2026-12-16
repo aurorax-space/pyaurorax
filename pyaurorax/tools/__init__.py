@@ -292,7 +292,8 @@ class ToolsManager:
 
             memory_saver (bool): 
                 Utilize less RAM when scaling a set of images. Defaults to `True`. If set to `False` then
-                the scaling routine will be faster, but will utilize significantly more RAM.
+                the scaling routine will be faster, but will utilize significantly more RAM. This has no
+                effect when both `min` and `max` are supplied.
 
         Returns:
             A new `numpy.ndarray` that is the same dimensions as the inputted data array, 

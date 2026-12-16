@@ -63,6 +63,21 @@ def __scale_data(data, min, max, top):
     return scaled_data
 
 
+def __scale_data_blocks(data, min, max, top):
+    # init destination array
+    scaled_data = np.empty((data.shape), dtype=data.dtype)
+
+    # set number of rows in each block, so that a block is about a million values
+    n_rows = data.shape[0] // (data.size // 1000000 + 1) + 1
+
+    # cycle through each block of rows
+    for i in range(0, data.shape[0], n_rows):
+        scaled_data[i:i + n_rows] = __scale_data(data[i:i + n_rows], min, max, top)
+
+    # return
+    return scaled_data
+
+
 def scale_intensity(data, min, max, top, memory_saver):
     if (memory_saver is True):
         # Save original data shape
@@ -82,15 +97,20 @@ def scale_intensity(data, min, max, top, memory_saver):
             raise ValueError("Unable to determine number of channels based on the supplied images. Make sure you are supplying a " +
                              "[rows,cols,images] or [rows,cols,channels,images] sized array.")
 
-        # init destination array
-        images_scaled = np.empty((data.shape), dtype=data.dtype)
+        if (min is not None and max is not None):
+            # all images are scaled the same way, so we scale blocks of rows as
+            # it is much faster than cycling through each image
+            images_scaled = __scale_data_blocks(data, min, max, top)
+        else:
+            # init destination array
+            images_scaled = np.empty((data.shape), dtype=data.dtype)
 
-        # cycle through each image
-        for i in range(0, data.shape[-1]):
-            if (n_channels == 1):
-                images_scaled[:, :, i] = __scale_data(data[:, :, i], min, max, top)
-            else:
-                images_scaled[:, :, :, i] = __scale_data(data[:, :, :, i], min, max, top)
+            # cycle through each image
+            for i in range(0, data.shape[-1]):
+                if (n_channels == 1):
+                    images_scaled[:, :, i] = __scale_data(data[:, :, i], min, max, top)
+                else:
+                    images_scaled[:, :, :, i] = __scale_data(data[:, :, :, i], min, max, top)
 
         # Reshape to confirm output is the same shape as input
         images_scaled = np.reshape(images_scaled, input_shape)
@@ -99,4 +119,7 @@ def scale_intensity(data, min, max, top, memory_saver):
         return images_scaled
     else:
         # scale and return
-        return __scale_data(data, min, max, top)
+        if (min is not None and max is not None and len(data.shape) > 1):
+            return __scale_data_blocks(data, min, max, top)
+        else:
+            return __scale_data(data, min, max, top)
